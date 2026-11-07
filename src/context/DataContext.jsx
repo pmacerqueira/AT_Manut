@@ -16,6 +16,7 @@ import {
   runBackupBulkRestore,
 } from '../domain/backupDomain'
 import { runPersist } from '../domain/persistDomain'
+import { checklistSemApagados, deveIgnorarTaxonomiaDoServidor } from '../domain/checklistSyncGuard'
 import { createTecnicosHandlers } from './slices/tecnicosSlice'
 import { createMarcasHandlers } from './slices/marcasSlice'
 import { createClientesHandlers } from './slices/clientesSlice'
@@ -106,6 +107,55 @@ export function DataProvider({ children }) {
 
   /** Evita que `focus` dispare fetch completo em cadeia e repor `maquinas` com payload ligeiramente antigo logo após gravar. */
   const lastBulkFetchOkAtRef = useRef(0)
+  /** Sobe em cada gravação. Um fetch que começou antes não pode repor categorias nem checklist. */
+  const writeRevRef = useRef(0)
+  const writesInFlightRef = useRef(0)
+  /** Pontos eliminados nesta sessão: uma lista antiga do servidor não os volta a mostrar. */
+  const checklistTombstonesRef = useRef(new Set())
+  const fetchTodosRef = useRef(null)
+  const taxonomyRetryTimerRef = useRef(null)
+  const taxonomyRetryCountRef = useRef(0)
+
+  const lerEstadoEscrita = useCallback(() => ({
+    revisao: writeRevRef.current,
+    emCurso: writesInFlightRef.current,
+  }), [])
+
+  const leituraEstaObsoleta = useCallback((inicio) => deveIgnorarTaxonomiaDoServidor({
+    revisaoNoInicio: inicio?.revisao ?? 0,
+    revisaoAgora: writeRevRef.current,
+    escritasNoInicio: inicio?.emCurso ?? 0,
+    escritasAgora: writesInFlightRef.current,
+  }), [])
+
+  const prepararChecklistDoServidor = useCallback(
+    (items) => checklistSemApagados(items, checklistTombstonesRef.current),
+    [],
+  )
+
+  const onChecklistRemoved = useCallback((ids) => {
+    for (const id of ids ?? []) checklistTombstonesRef.current.add(String(id))
+    writeRevRef.current += 1
+  }, [])
+
+  const onChecklistRestored = useCallback((ids) => {
+    for (const id of ids ?? []) checklistTombstonesRef.current.delete(String(id))
+  }, [])
+
+  const agendarRecargaTaxonomia = useCallback(() => {
+    if (taxonomyRetryTimerRef.current) return
+    if (taxonomyRetryCountRef.current >= 4) return
+    const tick = () => {
+      if (writesInFlightRef.current > 0) {
+        taxonomyRetryTimerRef.current = setTimeout(tick, 400)
+        return
+      }
+      taxonomyRetryTimerRef.current = null
+      taxonomyRetryCountRef.current += 1
+      fetchTodosRef.current?.({ source: 'after-write', force: true })
+    }
+    taxonomyRetryTimerRef.current = setTimeout(tick, 400)
+  }, [])
 
   // ── Fetch inicial e re-fetch ao recuperar o foco da janela ────────────────
   const fetchTodos = useCallback(async (options = {}) => {
@@ -120,12 +170,21 @@ export function DataProvider({ children }) {
     }
     const { isTokenValid, fetchTodosOsDados } = await import('../services/apiService')
     if (!isTokenValid()) { setLoading(false); return }
+    const estadoEscritaNoInicio = lerEstadoEscrita()
     try {
       const d = await fetchTodosOsDados()
+      const ignorarTaxonomia = leituraEstaObsoleta(estadoEscritaNoInicio)
+      const checklistServidor = prepararChecklistDoServidor(d.checklistItems)
+      if (!ignorarTaxonomia) {
+        setCategorias(d.categorias ?? [])
+        setSubcategorias(d.subcategorias ?? [])
+        setChecklistItems(checklistServidor)
+        taxonomyRetryCountRef.current = 0
+      } else {
+        logger.info('DataContext', 'fetchTodos', 'Checklist não reposta: houve uma gravação durante o carregamento')
+        agendarRecargaTaxonomia()
+      }
       setClientes(d.clientes           ?? [])
-      setCategorias(d.categorias       ?? [])
-      setSubcategorias(d.subcategorias ?? [])
-      setChecklistItems(d.checklistItems ?? [])
       setMarcas(prev => mergeMarcasPreferIncoming(d.marcas ?? [], prev))
       setMaquinas(d.maquinas           ?? [])
       setManutencoes(d.manutencoes             ?? [])
@@ -136,38 +195,49 @@ export function DataProvider({ children }) {
       setPecasPlano(Array.isArray(d.pecasPlano) ? d.pecasPlano : [])
       lastBulkFetchOkAtRef.current = Date.now()
       setIsOnline(true)
-      // Guardar snapshot no cache para uso offline
-      await saveCache(d)
+      await saveCache({
+        ...d,
+        categorias: ignorarTaxonomia ? categoriasRef.current : (d.categorias ?? []),
+        subcategorias: ignorarTaxonomia ? subcategoriasRef.current : (d.subcategorias ?? []),
+        checklistItems: ignorarTaxonomia ? checklistItemsRef.current : checklistServidor,
+      })
       logger.info('DataContext', 'fetchTodos', 'Dados carregados com sucesso', {
         clientes: (d.clientes ?? []).length,
         maquinas: (d.maquinas ?? []).length,
         manutencoes: (d.manutencoes ?? []).length,
+        taxonomiaMantida: ignorarTaxonomia,
       })
     } catch (err) {
       const isNetErr = !err.status
+      const ignorarTaxonomia = leituraEstaObsoleta(estadoEscritaNoInicio)
       if (isNetErr) {
-        // Sem ligação — tentar cache local
-        const cache = await loadCache()
-        if (cache?.data) {
-          const d = cache.data
-          setClientes(d.clientes           ?? [])
-          setCategorias(d.categorias       ?? [])
-          setSubcategorias(d.subcategorias ?? [])
-          setChecklistItems(d.checklistItems ?? [])
-          setMarcas(prev => mergeMarcasPreferIncoming(d.marcas ?? [], prev))
-          setMaquinas(d.maquinas           ?? [])
-          setManutencoes(d.manutencoes             ?? [])
-          setRelatorios(prev => mergeRelatoriosMantendoEnvio(prev, d.relatorios ?? []))
-          setReparacoes(d.reparacoes               ?? [])
-          setRelatoriosReparacao(d.relatoriosReparacao ?? [])
-          setTecnicos(d.tecnicos                 ?? [])
-          setPecasPlano(Array.isArray(d.pecasPlano) ? d.pecasPlano : [])
-          lastBulkFetchOkAtRef.current = Date.now()
-          logger.info('DataContext', 'fetchTodos', 'Dados carregados do cache local (offline)', {
-            cacheAge: Math.round((Date.now() - cache.ts) / 60000) + ' min',
-          })
+        if (ignorarTaxonomia) {
+          logger.info('DataContext', 'fetchTodos', 'Cache offline ignorado: a checklist foi alterada durante o carregamento')
         } else {
-          logger.warn('DataContext', 'fetchTodos', 'Offline e sem cache local — sem dados disponíveis')
+          // Sem ligação — tentar cache local
+          const cache = await loadCache()
+          if (cache?.data) {
+            const d = cache.data
+            const checklistServidor = prepararChecklistDoServidor(d.checklistItems)
+            setClientes(d.clientes           ?? [])
+            setCategorias(d.categorias       ?? [])
+            setSubcategorias(d.subcategorias ?? [])
+            setChecklistItems(checklistServidor)
+            setMarcas(prev => mergeMarcasPreferIncoming(d.marcas ?? [], prev))
+            setMaquinas(d.maquinas           ?? [])
+            setManutencoes(d.manutencoes             ?? [])
+            setRelatorios(prev => mergeRelatoriosMantendoEnvio(prev, d.relatorios ?? []))
+            setReparacoes(d.reparacoes               ?? [])
+            setRelatoriosReparacao(d.relatoriosReparacao ?? [])
+            setTecnicos(d.tecnicos                 ?? [])
+            setPecasPlano(Array.isArray(d.pecasPlano) ? d.pecasPlano : [])
+            lastBulkFetchOkAtRef.current = Date.now()
+            logger.info('DataContext', 'fetchTodos', 'Dados carregados do cache local (offline)', {
+              cacheAge: Math.round((Date.now() - cache.ts) / 60000) + ' min',
+            })
+          } else {
+            logger.warn('DataContext', 'fetchTodos', 'Offline e sem cache local — sem dados disponíveis')
+          }
         }
       } else {
         logger.error('DataContext', 'fetchTodos', err.message || 'Falha ao carregar dados', { stack: err.stack?.slice(0, 400) })
@@ -175,7 +245,9 @@ export function DataProvider({ children }) {
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [agendarRecargaTaxonomia, leituraEstaObsoleta, lerEstadoEscrita, prepararChecklistDoServidor])
+
+  fetchTodosRef.current = fetchTodos
 
   const refreshData = useCallback(() => fetchTodos({ source: 'manual', force: true }), [fetchTodos])
 
@@ -308,19 +380,25 @@ export function DataProvider({ children }) {
   checklistItemsRef.current = checklistItems
 
   const persist = useCallback(async (apiFn, queueDescriptor, rollback, opts = {}) => {
-    return runPersist({
-      apiFn,
-      queueDescriptor,
-      rollback,
-      throwOnFailure: opts?.throwOnFailure === true,
-      enqueue,
-      dequeue: removeItem,
-      markSending: setItemSending,
-      onQueued: () => setSyncPending(queueSize()),
-      onQueueSettled: () => setSyncPending(queueSize()),
-      onNetworkLost: () => setIsOnline(false),
-      log: logger,
-    })
+    writeRevRef.current += 1
+    writesInFlightRef.current += 1
+    try {
+      return await runPersist({
+        apiFn,
+        queueDescriptor,
+        rollback,
+        throwOnFailure: opts?.throwOnFailure === true,
+        enqueue,
+        dequeue: removeItem,
+        markSending: setItemSending,
+        onQueued: () => setSyncPending(queueSize()),
+        onQueueSettled: () => setSyncPending(queueSize()),
+        onNetworkLost: () => setIsOnline(false),
+        log: logger,
+      })
+    } finally {
+      writesInFlightRef.current = Math.max(0, writesInFlightRef.current - 1)
+    }
   }, [])
 
   const { getTecnicoByNome, addTecnico, updateTecnico, removeTecnico } = useMemo(
@@ -385,8 +463,10 @@ export function DataProvider({ children }) {
       setSubcategorias,
       setChecklistItems,
       persist,
+      onChecklistRemoved,
+      onChecklistRestored,
     }),
-    [persist],
+    [persist, onChecklistRemoved, onChecklistRestored],
   )
 
   const {
@@ -523,8 +603,14 @@ export function DataProvider({ children }) {
       agendaCompletaBusyRef,
       lastBulkFetchOkAtRef,
       INTERVALOS,
+      lerEstadoEscrita,
+      leituraEstaObsoleta,
+      prepararChecklistDoServidor,
+      getCategorias: () => categoriasRef.current,
+      getSubcategorias: () => subcategoriasRef.current,
+      getChecklistItems: () => checklistItemsRef.current,
     }),
-    [persist, scheduleSyncProximaParaMaquinas, updateMaquina, fetchTodos],
+    [persist, scheduleSyncProximaParaMaquinas, updateMaquina, fetchTodos, lerEstadoEscrita, leituraEstaObsoleta, prepararChecklistDoServidor],
   )
 
   // ── Reparações + relatórios (slice: reparacoesSlice.js) ─────────────────

@@ -48,6 +48,12 @@ export function createManutencoesHandlers(deps) {
     agendaCompletaBusyRef,
     lastBulkFetchOkAtRef,
     INTERVALOS,
+    lerEstadoEscrita,
+    leituraEstaObsoleta,
+    prepararChecklistDoServidor,
+    getCategorias,
+    getSubcategorias,
+    getChecklistItems,
   } = deps
 
   const addManutencao = (m) => {
@@ -288,9 +294,11 @@ export function createManutencoesHandlers(deps) {
     if (!navigator.onLine) return { ok: false, reason: 'offline' }
 
     agendaCompletaBusyRef.current = true
+    const estadoEscritaNoInicio = lerEstadoEscrita?.() ?? { revisao: 0, emCurso: 0 }
     try {
       const hojeStr = getHojeAzores()
       const d = await fetchTodosOsDados()
+      const ignorarTaxonomia = leituraEstaObsoleta?.(estadoEscritaNoInicio) === true
       const maqs = d.maquinas ?? []
       const categoriasD = d.categorias ?? []
       const subcategoriasD = d.subcategorias ?? []
@@ -364,9 +372,14 @@ export function createManutencoesHandlers(deps) {
       }))
 
       setClientes(d.clientes ?? [])
-      setCategorias(d.categorias ?? [])
-      setSubcategorias(d.subcategorias ?? [])
-      setChecklistItems(d.checklistItems ?? [])
+      if (!ignorarTaxonomia) {
+        setCategorias(d.categorias ?? [])
+        setSubcategorias(d.subcategorias ?? [])
+        const checklistServidor = prepararChecklistDoServidor
+          ? prepararChecklistDoServidor(d.checklistItems)
+          : (d.checklistItems ?? [])
+        setChecklistItems(checklistServidor)
+      }
       setMarcas(prev => mergeMarcasPreferIncoming(d.marcas ?? [], prev))
       setMaquinas(maquinasMerged)
       setRelatorios(prev => mergeRelatoriosMantendoEnvio(prev, d.relatorios ?? []))
@@ -377,10 +390,16 @@ export function createManutencoesHandlers(deps) {
 
       lastBulkFetchOkAtRef.current = Date.now()
 
+      const checklistParaCache = ignorarTaxonomia
+        ? (getChecklistItems?.() ?? d.checklistItems)
+        : (prepararChecklistDoServidor ? prepararChecklistDoServidor(d.checklistItems) : d.checklistItems)
       await saveCache({
         ...d,
         manutencoes: acc,
         maquinas: maquinasMerged,
+        categorias: ignorarTaxonomia ? (getCategorias?.() ?? d.categorias) : d.categorias,
+        subcategorias: ignorarTaxonomia ? (getSubcategorias?.() ?? d.subcategorias) : d.subcategorias,
+        checklistItems: checklistParaCache,
       })
 
       logger.action('DataContext', 'sincronizarAgendaCompleta', 'Agenda e fichas sincronizadas', {

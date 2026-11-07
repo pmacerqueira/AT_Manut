@@ -9,6 +9,18 @@ Política de continuidade:
 
 ---
 
+## [1.17.38] — 2026-11-07 — Ponto de elevador fora das checklists de compressor
+
+### Correcções
+- **Checklist:** a frase «Validar o bom funcionamento antes do elevador ser recolocado em serviço» deixa de existir nas checklists de compressores e de equipamentos de pneus. Nos elevadores mantém-se.
+- **Relatórios:** a mesma frase sai da cópia guardada nos relatórios de equipamentos que não são elevadores, incluindo os já enviados ao cliente. O email que já saiu não muda; o relatório na aplicação, o PDF e um novo envio passam a vir sem esse ponto.
+- **Categorias:** eliminar um ponto da checklist deixa de o repor passados uns segundos, quando um carregamento antigo chegava depois da gravação.
+
+### Notas
+- Relatório da A.R. Casanova, KAESER SM12 S/N 2280: `2026.MP.00149`, 15 pontos, ainda por enviar.
+
+---
+
 ## [1.17.37] — 2026-10-16 — Painel da visita do elevador mais curto
 
 ### Alterações

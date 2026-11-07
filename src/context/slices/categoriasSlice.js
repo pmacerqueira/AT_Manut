@@ -27,6 +27,8 @@ export function createCategoriasHandlers(deps) {
     setSubcategorias,
     setChecklistItems,
     persist,
+    onChecklistRemoved,
+    onChecklistRestored,
   } = deps
 
   const addSubcategoria = (s) => {
@@ -53,6 +55,7 @@ export function createCategoriasHandlers(deps) {
   const removeSubcategoria = (id) => {
     if (!canRemoveSubcategoria(getMaquinas(), id)) return false
     const idsCheck = checklistIdsForSubcategoria(getChecklistItems(), id)
+    onChecklistRemoved?.(idsCheck)
     setSubcategorias(prev => removeSubcategoriaFromList(prev, id))
     setChecklistItems(prev => removeChecklistItemsBySubcategoria(prev, id))
     import('../../services/apiService').then(({ apiSubcategorias, apiChecklistItems }) => {
@@ -85,10 +88,21 @@ export function createCategoriasHandlers(deps) {
   }
 
   const removeChecklistItem = (id) => {
+    const item = getChecklistItems().find(c => String(c.id) === String(id))
+    onChecklistRemoved?.([id])
     setChecklistItems(prev => removeChecklistItemFromList(prev, id))
     import('../../services/apiService').then(({ apiChecklistItems }) =>
-      persist(() => apiChecklistItems.remove(id),
-        { resource: 'checklistItems', action: 'delete', id }),
+      persist(
+        () => apiChecklistItems.remove(id),
+        { resource: 'checklistItems', action: 'delete', id },
+        () => {
+          onChecklistRestored?.([id])
+          if (!item) return
+          setChecklistItems(prev => (
+            prev.some(c => String(c.id) === String(id)) ? prev : [...prev, item]
+          ))
+        },
+      ),
     )
   }
 
