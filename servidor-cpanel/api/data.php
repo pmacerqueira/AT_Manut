@@ -28,6 +28,7 @@
 
 // ══ 1. CONFIG INICIAL ════════════════════════════════════════════════════════
 ini_set('display_errors', '0');
+require_once __DIR__ . '/atm_http_headers.php';
 require_once __DIR__ . '/atm_log.php';  // Carregar cedo para error_handler poder usar
 
 // ══ 2. CORS — SEMPRE ANTES DE QUALQUER LÓGICA ════════════════════════════════
@@ -39,7 +40,7 @@ header('Access-Control-Allow-Methods: GET, HEAD, POST, OPTIONS');
 header('Access-Control-Allow-Headers: Content-Type, X-Requested-With');
 header('Access-Control-Max-Age: 3600');
 header('Content-Type: application/json; charset=utf-8');
-header('X-Content-Type-Options: nosniff');
+atm_send_baseline_headers();
 
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') { http_response_code(204); exit; }
 // GET/HEAD: evita 405 na consola (prefetch/extension); a API real é sempre POST + JSON
@@ -112,8 +113,19 @@ $token    = trim($body['_t'] ?? '');
 // Login — não requer token
 if ($resource === 'auth' && $action === 'login') {
     $username = trim($body['username'] ?? '');
-    $password = trim($body['password'] ?? '');
-    if (!$username || !$password) json_error('Credenciais em falta.', 401);
+    $password = (string) ($body['password'] ?? '');
+    if ($username === '' || $password === '') json_error('Credenciais em falta.', 401);
+    if (strlen($username) > 50 || strlen($password) > 200) json_error('Utilizador ou password incorretos.', 401);
+
+    $ip = atm_client_ip();
+    $userBucket = atm_throttle_bucket(hash('sha256', 'login|' . $ip . '|' . strtolower($username)), 900);
+    $ipBucket = atm_throttle_bucket(hash('sha256', 'login-ip|' . $ip), 900);
+    if ($userBucket['hits'] >= 8 || $ipBucket['hits'] >= 40) {
+        $userBucket['discard']();
+        $ipBucket['discard']();
+        header('Retry-After: 900');
+        json_error('Demasiadas tentativas. Aguarde alguns minutos e tente novamente.', 429);
+    }
 
     try {
         $pdo  = get_pdo();
@@ -121,6 +133,8 @@ if ($resource === 'auth' && $action === 'login') {
         $stmt->execute([$username]);
         $user = $stmt->fetch();
     } catch (PDOException $e) {
+        $userBucket['discard']();
+        $ipBucket['discard']();
         $GLOBALS['_atm_log_user'] = $username ?: '-';
         $GLOBALS['_atm_log_route'] = 'auth/login';
         atm_log_api('error', 'API', 'login', 'Erro de base de dados no login', ['msg' => $e->getMessage()]);
@@ -128,9 +142,17 @@ if ($resource === 'auth' && $action === 'login') {
         json_error('Erro de base de dados.', 500);
     }
 
-    if (!$user || !password_verify($password, $user['password_hash'])) {
+    // Hash fictício só para o tempo de resposta não revelar se o utilizador existe.
+    $dummyHash = '$2y$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy';
+    $hash = (is_array($user) && is_string($user['password_hash'] ?? null)) ? $user['password_hash'] : $dummyHash;
+    $passwordOk = password_verify($password, $hash);
+    if (!$user || !$passwordOk) {
+        $userBucket['record']();
+        $ipBucket['record']();
         json_error('Utilizador ou password incorretos.', 401);
     }
+    $userBucket['clear']();
+    $ipBucket['clear']();
 
     $user['role'] = strtolower(trim((string) ($user['role'] ?? '')));
 
@@ -163,17 +185,9 @@ if ($resource === 'auth' && $action === 'login') {
     ]);
 }
 
-// Todas as outras rotas requerem token válido
-$authPayload = jwt_decode($token);
-if (!$authPayload) json_error('Sessão expirada. Por favor faça login novamente.', 401);
-
-if (($authPayload['role'] ?? '') === 'tecnico' && atm_tecnico_em_horario_restrito()) {
-    json_error(
-        'Sessão terminada: fora do horário de expediente da equipa técnica (dias úteis, 08:00–18:00, hora dos Açores).',
-        403,
-        ['code' => 'TECNICO_HORARIO_RESTRITO']
-    );
-}
+// Todas as outras rotas requerem token válido e conta ainda activa.
+// O papel vem da base de dados, para uma despromoção ou desactivação ter efeito imediato.
+$authPayload = atm_require_user_jwt($token);
 
 // Contexto para logs da API (Admin vê no painel)
 $GLOBALS['_atm_log_user'] = $authPayload['username'] ?? $authPayload['sub'] ?? '-';
@@ -563,6 +577,14 @@ if ($resource === 'uploads' && $action === 'brand_logo') {
         json_error('Imagem inválida ou demasiado grande (máx. 2MB).', 400);
     }
 
+    $info = @getimagesizefromstring($bin);
+    $typeToExt = [IMAGETYPE_PNG => 'png', IMAGETYPE_JPEG => 'jpg', IMAGETYPE_WEBP => 'webp'];
+    $imgType = (int) ($info[2] ?? 0);
+    if (!$info || !isset($typeToExt[$imgType])) {
+        json_error('O ficheiro não é uma imagem PNG, JPEG ou WEBP válida.', 400);
+    }
+    $ext = $typeToExt[$imgType];
+
     $slug = strtolower($brandName);
     $slug = preg_replace('/[^a-z0-9]+/', '-', $slug);
     $slug = trim((string)$slug, '-');
@@ -573,7 +595,7 @@ if ($resource === 'uploads' && $action === 'brand_logo') {
 
     $rootDir = dirname(__DIR__); // public_html
     $uploadDir = $rootDir . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR . 'brand-logos';
-    if (!is_dir($uploadDir) && !@mkdir($uploadDir, 0755, true)) {
+    if (!atm_ensure_public_upload_dir($uploadDir)) {
         json_error('Não foi possível preparar pasta de upload.', 500);
     }
 
@@ -582,10 +604,8 @@ if ($resource === 'uploads' && $action === 'brand_logo') {
         json_error('Falha ao gravar logotipo no servidor.', 500);
     }
 
-    $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
-    $host = $_SERVER['HTTP_HOST'] ?? 'www.navel.pt';
     $relativePath = '/uploads/brand-logos/' . $filename;
-    $url = $scheme . '://' . $host . $relativePath;
+    $url = atm_public_base_url() . $relativePath;
 
     json_ok([
         'url' => $url,
@@ -642,7 +662,7 @@ if ($resource === 'uploads' && $action === 'machine_pdf') {
 
     $rootDir = dirname(__DIR__);
     $uploadDir = $rootDir . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR . 'machine-docs';
-    if (!is_dir($uploadDir) && !@mkdir($uploadDir, 0755, true)) {
+    if (!atm_ensure_public_upload_dir($uploadDir)) {
         json_error('Não foi possível preparar pasta de upload.', 500);
     }
 
@@ -667,10 +687,8 @@ if ($resource === 'uploads' && $action === 'machine_pdf') {
         json_error('Falha ao gravar PDF no servidor.', 500);
     }
 
-    $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
-    $host = $_SERVER['HTTP_HOST'] ?? 'www.navel.pt';
     $relativePath = '/uploads/machine-docs/' . $filename;
-    $url = $scheme . '://' . $host . $relativePath;
+    $url = atm_public_base_url() . $relativePath;
 
     json_ok([
         'url' => $url,
@@ -685,6 +703,9 @@ if ($resource === 'uploads' && $action === 'machine_photo') {
     $payload = $body['data'] ?? [];
     $dataUrl = trim((string)($payload['dataUrl'] ?? ''));
     $maquinaId = preg_replace('/[^a-zA-Z0-9_-]/', '', (string)($payload['maquinaId'] ?? ''));
+    $equipamentoNome = trim((string)($payload['equipamentoNome'] ?? ''));
+    $numeroSerie = trim((string)($payload['numeroSerie'] ?? ''));
+    $capturedAt = trim((string)($payload['capturedAt'] ?? ''));
 
     if ($dataUrl === '' || $maquinaId === '') {
         json_error('Fotografia ou identificador do equipamento em falta.', 400);
@@ -724,7 +745,7 @@ if ($resource === 'uploads' && $action === 'machine_photo') {
 
     $rootDir = dirname(__DIR__);
     $uploadDir = $rootDir . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR . 'machine-photos';
-    if (!is_dir($uploadDir) && !@mkdir($uploadDir, 0755, true)) {
+    if (!atm_ensure_public_upload_dir($uploadDir)) {
         json_error('Não foi possível preparar pasta de fotografias.', 500);
     }
 
@@ -733,10 +754,8 @@ if ($resource === 'uploads' && $action === 'machine_photo') {
         json_error('Falha ao gravar fotografia no servidor.', 500);
     }
 
-    $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
-    $host = $_SERVER['HTTP_HOST'] ?? 'www.navel.pt';
     $relativePath = '/uploads/machine-photos/' . $filename;
-    $url = $scheme . '://' . $host . $relativePath;
+    $url = atm_public_base_url() . $relativePath;
 
     json_ok([
         'url' => $url,
@@ -1113,6 +1132,38 @@ function normalize_payload_for_sql(array $data): array {
  */
 function generate_text_pk(string $prefix = 'mk'): string {
     return $prefix . date('YmdHis') . substr(bin2hex(random_bytes(3)), 0, 6);
+}
+
+/** Origem pública das URLs de upload. Ignora um Host adulterado. */
+function atm_public_base_url(): string {
+    $rawHost = (string) ($_SERVER['HTTP_HOST'] ?? '');
+    $host = strtolower(preg_replace('/:\d+$/', '', $rawHost) ?? '');
+    if ($host === 'localhost' || $host === '127.0.0.1') {
+        $https = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
+        return ($https ? 'https' : 'http') . '://' . $rawHost;
+    }
+    if ($host === 'www.navel.pt' || $host === 'navel.pt') {
+        return 'https://' . $host;
+    }
+    return 'https://navel.pt';
+}
+
+/** Cria a pasta de upload e impede execução de PHP e listagem. */
+function atm_ensure_public_upload_dir(string $uploadDir): bool {
+    if (!is_dir($uploadDir) && !@mkdir($uploadDir, 0755, true) && !is_dir($uploadDir)) {
+        return false;
+    }
+    $ht = $uploadDir . DIRECTORY_SEPARATOR . '.htaccess';
+    if (!is_file($ht)) {
+        $rules = "Options -Indexes\n"
+            . "<IfModule mod_authz_core.c>\n"
+            . "  <FilesMatch \"\\.(php|phtml|phar|cgi|pl)$\">\n"
+            . "    Require all denied\n"
+            . "  </FilesMatch>\n"
+            . "</IfModule>\n";
+        @file_put_contents($ht, $rules, LOCK_EX);
+    }
+    return true;
 }
 
 /**
@@ -1693,9 +1744,6 @@ switch ($action) {
 } catch (PDOException $e) {
     atm_log_api('error', 'API', $action, 'Erro SQL na operação', ['resource' => $resource, 'msg' => $e->getMessage()]);
     error_log('[ATM-API] PDOException ' . $resource . '/' . $action . ': ' . $e->getMessage());
-    if (($authPayload['role'] ?? '') === 'admin') {
-        json_error('Erro de base de dados: ' . $e->getMessage(), 500);
-    }
     json_error('Erro de base de dados. Consulte os logs.', 500);
 } catch (Throwable $e) {
     // Qualquer outra exceção (Exception, Error, TypeError, etc.)

@@ -48,17 +48,20 @@ if (!in_array($_SERVER['REQUEST_METHOD'] ?? '', ['GET', 'POST', 'HEAD'], true)) 
 
 // ── Autenticação por Bearer token ────────────────────────────────────────────
 $requiredToken = defined('ATM_TAXONOMY_TOKEN') ? (string) ATM_TAXONOMY_TOKEN : '';
-if ($requiredToken !== '') {
-    $auth = (string) ($_SERVER['HTTP_AUTHORIZATION'] ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? '');
-    $provided = '';
-    if (preg_match('/Bearer\s+(\S+)/i', $auth, $m)) {
-        $provided = $m[1];
-    }
-    if ($provided === '' || !hash_equals($requiredToken, $provided)) {
-        http_response_code(401);
-        echo json_encode(['ok' => false, 'error' => 'unauthorized']);
-        exit;
-    }
+if ($requiredToken === '') {
+    http_response_code(503);
+    echo json_encode(['ok' => false, 'error' => 'misconfigured']);
+    exit;
+}
+$auth = (string) ($_SERVER['HTTP_AUTHORIZATION'] ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? '');
+$provided = '';
+if (preg_match('/Bearer\s+(\S+)/i', $auth, $m)) {
+    $provided = $m[1];
+}
+if ($provided === '' || !hash_equals($requiredToken, $provided)) {
+    http_response_code(401);
+    echo json_encode(['ok' => false, 'error' => 'unauthorized']);
+    exit;
 }
 
 // ── Consulta à BD ────────────────────────────────────────────────────────────

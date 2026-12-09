@@ -10,15 +10,8 @@
  * Segurança: exige auth_token no body; CORS restrito; sanitização de corpo e assunto.
  */
 
-require_once __DIR__ . '/atm_report_auth.php';
-$__reportTok = atm_report_auth_token();
-if ($__reportTok === '') {
-    http_response_code(503);
-    header('Content-Type: application/json; charset=utf-8');
-    echo json_encode(['ok' => false, 'code' => 'misconfigured', 'message' => 'ATM_REPORT_AUTH_TOKEN em falta no servidor.']);
-    exit;
-}
-define('REPORT_AUTH_TOKEN', $__reportTok);
+require_once __DIR__ . '/atm_http_headers.php';
+require_once __DIR__ . '/atm_user_auth.php';
 
 /**
  * True se o pedido vem de Vite/Playwright (Origin ou Referer localhost).
@@ -46,6 +39,7 @@ header('Content-Type: application/json; charset=utf-8');
 header("Access-Control-Allow-Origin: {$allowOrigin}");
 header('Access-Control-Allow-Methods: POST, OPTIONS');
 header('Access-Control-Allow-Headers: Content-Type, X-Requested-With');
+atm_send_baseline_headers();
 
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
     http_response_code(204);
@@ -67,12 +61,12 @@ if (!is_array($data)) {
     exit;
 }
 
-// Autenticação
+// Autenticação pela sessão da aplicação (não pelo segredo partilhado do bundle).
 $token = trim($data['auth_token'] ?? '');
-if (!hash_equals(REPORT_AUTH_TOKEN, $token)) {
-    http_response_code(403);
-    echo json_encode(['ok' => false, 'message' => 'Acesso negado']);
-    exit;
+$claims = atm_require_user_jwt($token);
+if (!atm_throttle_consume(hash('sha256', 'mail|' . ($claims['sub'] ?? '')), 40, 900)) {
+    header('Retry-After: 900');
+    json_error('Demasiados envios num curto espaço de tempo. Aguarde alguns minutos.', 429);
 }
 
 if (atm_request_from_local_dev()) {
@@ -115,8 +109,17 @@ if (!empty($cc) && filter_var($cc, FILTER_VALIDATE_EMAIL) && strtolower($cc) !==
     $ccList[] = $cc;
 }
 
-$pdfBase64 = $data['pdf_base64'] ?? '';
-$pdfFilename = $data['pdf_filename'] ?? 'relatorio.pdf';
+$pdfBase64 = preg_replace('/[^A-Za-z0-9+\/=]/', '', (string) ($data['pdf_base64'] ?? '')) ?? '';
+$pdfFilename = basename(str_replace(["\0", '\\', '/'], '', (string) ($data['pdf_filename'] ?? 'relatorio.pdf')));
+$pdfFilename = preg_replace('/[^A-Za-z0-9._-]+/', '_', $pdfFilename) ?? 'relatorio.pdf';
+$pdfFilename = trim($pdfFilename, '._');
+if ($pdfFilename === '') {
+    $pdfFilename = 'relatorio.pdf';
+}
+if (!str_ends_with(strtolower($pdfFilename), '.pdf')) {
+    $pdfFilename .= '.pdf';
+}
+$pdfFilename = substr($pdfFilename, 0, 120);
 
 /** Texto simples para multipart/alternative — evita pré-visualizações com tags HTML literais (ex.: Outlook). */
 function atm_plain_text_from_html($html) {

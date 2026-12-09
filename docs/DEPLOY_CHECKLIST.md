@@ -62,10 +62,8 @@ SOURCE seed_mock_data.sql; -- 10 clientes, 23 máquinas, 28 manutenções, 13 re
 - Recomendado: `SET GLOBAL max_allowed_packet = 67108864;` (64 MB para fotos em relatórios)
 
 ### 3. Credenciais de login
-| Utilizador | Password    | Role    |
-|------------|-------------|---------|
-| Admin      | admin123%   | admin   |
-| ATecnica   | tecnica123% | tecnico |
+As contas `Admin` (admin) e `ATecnica` (tecnico) autenticam contra a tabela `users`.
+A password não está no repositório. Criar ou substituir o hash na base de dados com `password_hash` e uma password nova, sobretudo se a base foi criada com o `setup.sql` antigo.
 
 ---
 
@@ -165,7 +163,8 @@ Em seguida **`npm run deploy:at-manut -- --yes`** a partir de `navel-site` (ver 
 
 ### Variáveis de ambiente
 - **`VITE_API_BASE_URL`:** em produção costuma ficar vazio; só preencher se a API estiver noutro host (ver `.env.example`).
-- **`VITE_ATM_REPORT_AUTH_TOKEN`:** obrigatório no **momento do `npm run build`** — deve ser **o mesmo** valor que `ATM_REPORT_AUTH_TOKEN` no servidor (`send-email.php`, `send-report.php`, `log-receiver.php`). **Fluxo simples:** em `AT_Manut` corre `npm run gen:report-auth` (preenche `.env.local` + `atm_report_auth.secret.php`, fora do Git); envia o `.secret.php` para `public_html/api/`. Ver **[`docs/MEMORIA-SEGREDO-EMAIL-E-LOGS.md`](MEMORIA-SEGREDO-EMAIL-E-LOGS.md)**.
+- **Email, relatórios e logs:** a app envia o JWT da sessão. Não definir `VITE_ATM_REPORT_AUTH_TOKEN` no build — esse valor deixou de ser lido e não deve ir no JavaScript.
+- **Cron HTTP:** preferir `ATM_CRON_TOKEN` (cabeçalho `X-Cron-Token`). `npm run gen:report-auth` gera `atm_report_auth.secret.php` só com esse segredo, fora do Git. Ver **[`docs/MEMORIA-SEGREDO-EMAIL-E-LOGS.md`](MEMORIA-SEGREDO-EMAIL-E-LOGS.md)**.
 - **cPanel / PHP:** neste alojamento a fonte primária é o bloco `RewriteRule [E=ATM_...:valor]` no `.htaccess` real de `public_html/api/` (gerido pelos scripts do `navel-site`). Para `ATM_REPORT_AUTH_TOKEN`, também existe o fallback dedicado `atm_report_auth.secret.php` (bloqueado por `.htaccess`). O painel cPanel → Environment Variables não é usado neste plano LSPHP.
 
 ---

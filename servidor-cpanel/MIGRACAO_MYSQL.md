@@ -24,11 +24,10 @@ Este documento descreve os passos para activar a persistência em servidor (MySQ
 4. Carrega o ficheiro `setup.sql` da pasta `servidor-cpanel`
 5. Executa o import
 
-Isto cria as tabelas (users, categorias, subcategorias, checklist_items, clientes, maquinas, manutencoes, relatorios) e insere os dados iniciais (utilizadores, categorias, checklists).
+Isto cria as tabelas (users, categorias, subcategorias, checklist_items, clientes, maquinas, manutencoes, relatorios) e insere categorias e checklists. As contas de login criam-se à parte, com hash de password.
 
-**Credenciais de login após o setup:**
-- **Admin** / `admin123%`
-- **ATecnica** / `tecnica123%`
+**Contas após o setup:** `Admin` (admin) e `ATecnica` (tecnico).
+As passwords criam-se à parte, com hash, e não ficam neste documento.
 
 ---
 
@@ -58,7 +57,7 @@ Isto cria as tabelas (users, categorias, subcategorias, checklist_items, cliente
 ## 5. Testar
 
 1. Abre `https://www.navel.pt/manut/`
-2. Faz login com Admin / admin123%
+2. Faz login com a conta Admin e a password definida na base de dados
 3. Se vires "A carregar dados…" e depois o Dashboard com dados vazios (ou seed), está a funcionar
 4. Cria um cliente e uma máquina — os dados devem persistir no servidor
 

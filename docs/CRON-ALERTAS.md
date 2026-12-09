@@ -121,11 +121,9 @@ Deverás ver output como:
 
 ### Teste via URL (com token)
 
-```
-https://www.navel.pt/api/cron-alertas.php?token=SEU_ATM_REPORT_AUTH_TOKEN
-```
-
-> O valor do query param deve ser o **mesmo** que `ATM_REPORT_AUTH_TOKEN` no servidor (nunca commitar o token real neste URL nos docs ou no Git).
+Preferir o cabeçalho `X-Cron-Token` com `ATM_CRON_TOKEN` (não o segredo que chegou a ir no JavaScript).
+A query `?token=` continua aceite para o cron já configurado, mas o valor fica nos logs de acesso do servidor.
+Nunca commitar o token real.
 
 ---
 

@@ -36,8 +36,8 @@ if (!is_file($__atm_ra)) {
     $__atm_ra = __DIR__ . '/api/atm_report_auth.php';
 }
 require_once $__atm_ra;
-// Token para chamadas HTTP ao cron (CLI não usa query string)
-define('CRON_TOKEN', atm_report_auth_token());
+// CLI não usa token. HTTP: preferir ATM_CRON_TOKEN (não vai no browser). Cabeçalho ou query.
+define('CRON_TOKEN', atm_cron_http_token());
 
 // Emails da Navel
 define('FROM_EMAIL',   'no-reply@navel.pt');
@@ -55,10 +55,13 @@ if (!$isCli) {
     if (CRON_TOKEN === '') {
         http_response_code(503);
         header('Content-Type: application/json; charset=utf-8');
-        echo json_encode(['ok' => false, 'code' => 'misconfigured', 'message' => 'ATM_REPORT_AUTH_TOKEN em falta — necessário para cron via HTTP.']);
+        echo json_encode(['ok' => false, 'code' => 'misconfigured', 'message' => 'Token de cron em falta no servidor.']);
         exit;
     }
-    $token_recebido = $_GET['token'] ?? '';
+    $token_recebido = (string) ($_SERVER['HTTP_X_CRON_TOKEN'] ?? '');
+    if ($token_recebido === '') {
+        $token_recebido = (string) ($_GET['token'] ?? '');
+    }
     if (!hash_equals(CRON_TOKEN, $token_recebido)) {
         http_response_code(403);
         header('Content-Type: application/json; charset=utf-8');

@@ -76,7 +76,7 @@ $expectedToken = defined('ATM_WEBHOOK_TOKEN') ? ATM_WEBHOOK_TOKEN : '';
 $receivedToken = $_SERVER['HTTP_X_ATM_TOKEN'] ?? '';
 
 if (empty($expectedToken) || !hash_equals($expectedToken, $receivedToken)) {
-    ilog('BLOQUEADO: Token inválido. Received: ' . substr($receivedToken, 0, 8) . '...');
+    ilog('BLOQUEADO: Token inválido.');
     wh_err(401, 'Unauthorized');
 }
 

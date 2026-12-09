@@ -9,6 +9,7 @@ import {
   detectarSecaoEquipamento,
   normTexto,
 } from '../src/domain/clienteAssinantesSecao.js'
+import { requireAdminPassword } from './lib/adminPassword.mjs'
 
 const API = 'https://navel.pt/api/data.php'
 const DRY = process.argv.includes('--dry')
@@ -19,7 +20,7 @@ async function login() {
   form.set('r', 'auth')
   form.set('action', 'login')
   form.set('username', 'Admin')
-  form.set('password', 'admin123%')
+  form.set('password', requireAdminPassword())
   const resp = await fetch(API, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },

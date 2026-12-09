@@ -3,31 +3,42 @@
  * bulk-2025-auto-acoreana.php — Script one-shot para processar em massa
  * as manutenções de 2025 do cliente Auto Açoreana (NIF 512037353).
  *
- * USO:
- *   1. Upload para public_html/api/ no cPanel
- *   2. Abrir no browser:
- *      ?mode=dry&token=bulk2025navel   → diagnóstico (não altera nada)
- *      ?mode=execute&token=bulk2025navel → execução real
- *   3. Verificar resultado
- *   4. ELIMINAR o ficheiro do servidor após uso
+ * USO (apenas linha de comandos, no servidor):
+ *   ATM_BULK_TOKEN='...' php bulk-2025-auto-acoreana.php --mode=dry --token="$ATM_BULK_TOKEN"
+ *   ATM_BULK_TOKEN='...' php bulk-2025-auto-acoreana.php --mode=execute --token="$ATM_BULK_TOKEN"
+ * Não publicar este ficheiro na web. Apagar depois de usar.
  *
  * INSTALAR EM: public_html/api/bulk-2025-auto-acoreana.php
  */
 
-ini_set('display_errors', '1');
+ini_set('display_errors', '0');
 error_reporting(E_ALL);
 set_time_limit(300);
 
-// ── Segurança ──
-$token = $_GET['token'] ?? '';
-if ($token !== 'bulk2025navel') {
+if (PHP_SAPI !== 'cli') {
     http_response_code(403);
-    die('Acesso negado. Token inválido.');
+    header('Content-Type: text/plain; charset=utf-8');
+    exit('Este script nao esta disponivel por HTTP.');
 }
 
-$mode = $_GET['mode'] ?? 'dry';
+$mode = 'dry';
+$token = '';
+foreach ($argv as $arg) {
+    if (str_starts_with($arg, '--mode=')) {
+        $mode = substr($arg, 7);
+    }
+    if (str_starts_with($arg, '--token=')) {
+        $token = substr($arg, 8);
+    }
+}
+$expected = getenv('ATM_BULK_TOKEN');
+if (!is_string($expected) || $expected === '' || !hash_equals($expected, $token)) {
+    fwrite(STDERR, "Defina ATM_BULK_TOKEN e passe --token.\n");
+    exit(1);
+}
 if (!in_array($mode, ['dry', 'execute'], true)) {
-    die('Modo inválido. Use ?mode=dry ou ?mode=execute');
+    fwrite(STDERR, "Modo invalido. Use --mode=dry ou --mode=execute\n");
+    exit(1);
 }
 
 // ── Ligação BD ──
@@ -155,8 +166,7 @@ echo '<p>Próximo número: <strong>2025.MP.' . str_pad($numExistentes2025 + 1, 5
 if ($mode === 'dry') {
     echo '<div class="dry">';
     echo '<h2>MODO DRY-RUN — Nada foi alterado</h2>';
-    echo '<p>Se os dados acima estão correctos, execute com:</p>';
-    echo '<p><code>?mode=execute&token=bulk2025navel</code></p>';
+    echo '<p>Se os dados acima estão correctos, volte a correr em CLI com --mode=execute.</p>';
     echo '<p><strong>' . count($manutencoes) . '</strong> manutenções serão processadas.</p>';
     echo '<p><strong>' . count($maquinas) . '</strong> máquinas serão actualizadas.</p>';
     echo '</div></body></html>';

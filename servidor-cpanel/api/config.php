@@ -17,7 +17,9 @@
  *      validação do método 1 — renomear de volta em caso de rollback.
  *
  * Obrigatórios típicos: ATM_DB_USER, ATM_DB_PASS, ATM_DB_NAME, ATM_JWT_SECRET,
- *   ATM_TAXONOMY_TOKEN, ATM_REPORT_AUTH_TOKEN (send-email, send-report, log-receiver, cron HTTP).
+ *   ATM_TAXONOMY_TOKEN.
+ * Cron HTTP: ATM_CRON_TOKEN (preferido). ATM_REPORT_AUTH_TOKEN só se o cron ainda
+ *   não tiver segredo próprio. Email, relatórios e logs autenticam com o JWT da sessão.
  * Opcionais: ATM_DB_HOST (omissão: localhost), ATM_WEBHOOK_TOKEN, ATM_NAVEL_*,
  *   ATM_NAVEL_DOC_PROXY_MAX_RESPONSE_BYTES (proxy documentos; omissão 12 MiB),
  *   ATM_TECNICO_HORARIO_JSON, ATM_TECNICO_HORARIO_DISABLED

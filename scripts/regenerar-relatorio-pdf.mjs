@@ -3,6 +3,7 @@
  * Uso: npx vite-node scripts/regenerar-relatorio-pdf.mjs 2026.MP.00131 [--out=caminho.pdf]
  */
 import fs from 'fs'
+import { requireAdminPassword } from './lib/adminPassword.mjs'
 import path from 'path'
 import { fileURLToPath } from 'url'
 import { buildRelatorioManutencaoPdfArgs } from '../src/utils/relatorioManutencaoPayload.js'
@@ -24,7 +25,7 @@ async function login() {
   form.set('r', 'auth')
   form.set('action', 'login')
   form.set('username', 'Admin')
-  form.set('password', 'admin123%')
+  form.set('password', requireAdminPassword())
   const json = await fetch(API, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },

@@ -6,6 +6,7 @@
  * gerarPdfCompacto    — gera um Blob PDF (para anexar a emails).
  */
 import { logger } from './logger'
+import { readSessionJwt } from '../services/sessionToken'
 import { APP_FOOTER_TEXT } from '../config/version'
 import { EMPRESA } from '../constants/empresa'
 import { resolveChecklist } from './resolveChecklist'
@@ -103,7 +104,10 @@ export async function loadImageAsDataUrl(src) {
 
   const tryImageProxy = async () => {
     try {
-      const resp = await fetch(buildProxyUrl(src))
+      const headers = {}
+      const sessionJwt = readSessionJwt()
+      if (sessionJwt) headers.Authorization = `Bearer ${sessionJwt}`
+      const resp = await fetch(buildProxyUrl(src), { headers })
       if (resp.ok) {
         const blob = await resp.blob()
         if (blob.size > 100) return await blobToDataUrl(blob)

@@ -131,11 +131,12 @@ CREATE TABLE IF NOT EXISTS `relatorios` (
   KEY `idx_data_assinatura` (`data_assinatura`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- ── Utilizadores (hashes bcrypt compatíveis com PHP password_verify) ──────────
-
-INSERT IGNORE INTO `users` (`id`, `username`, `nome`, `role`, `password_hash`) VALUES
-('admin',    'Admin',    'Administrador',       'admin',   '$2b$10$YK4siN1Sxh2IiO1HSBqt1u/YhFNcwmjFqXEwMggFdY5l9WgNXgezK'),
-('atecnica', 'ATecnica', 'Assistência Técnica', 'tecnico', '$2b$10$0zN/OJa0V13ARPGHl3YDBO/IrAj9Y1awEPmaWQmN8xrKw6JK55kDe');
+-- ── Utilizadores ──────────────────────────────────────────────────────────────
+-- Não inserir hashes de passwords conhecidas.
+-- Depois do import, gerar um hash e criar as contas (password só no ambiente):
+--   php -r 'echo password_hash(getenv("ATM_ADMIN_PASSWORD"), PASSWORD_DEFAULT), PHP_EOL;'
+--   INSERT INTO users (id, username, nome, role, password_hash, ativo)
+--   VALUES ('admin', 'Admin', 'Administrador', 'admin', '<hash>', 1);
 
 -- ── Categorias ────────────────────────────────────────────────
 
@@ -521,5 +522,5 @@ SET FOREIGN_KEY_CHECKS = 1;
 -- ── Notas de configuração ─────────────────────────────────────
 -- Após correr este script:
 -- 1. Edita api/config.php com as credenciais da base de dados
--- 2. Credenciais de login: Admin/admin123%  |  ATecnica/tecnica123%
+-- 2. Criar utilizadores com password própria (ver bloco users acima). Não reutilizar passwords antigas deste ficheiro.
 -- 3. Recomendado: SET GLOBAL max_allowed_packet = 67108864; (64 MB para fotos)

@@ -36,7 +36,7 @@
 
 import { STORAGE, SESSION } from '../config/storageKeys'
 import { atmLogReceiverUrl } from '../config/apiBase'
-import { EMAIL_CONFIG } from '../config/emailConfig'
+import { readSessionJwt } from '../services/sessionToken'
 
 // ── Configuração ──────────────────────────────────────────────────────────────
 
@@ -45,8 +45,6 @@ const MAX_DAYS          = 60
 const MAX_BYTES         = 2_000_000   // 2 MB — localStorage tem ~5-10 MB por origem
 const DEDUP_MS          = 5_000       // não repete a mesma mensagem em 5 segundos
 const FLUSH_BATCH_SIZE  = 20          // envia para o servidor após N entradas acumuladas
-const LOG_ENDPOINT      = '/api/log-receiver.php'
-const LOG_AUTH_TOKEN    = EMAIL_CONFIG.AUTH_TOKEN
 const FLUSH_PENDING_KEY = STORAGE.LOG_PENDING_FLUSH
 const APP_VERSION  = (() => {
   try { return localStorage.getItem(STORAGE.APP_VERSION) || '?' } catch { return '?' }
@@ -399,12 +397,13 @@ function clearPending() {
 
 async function _sendToServer(entries) {
   if (!entries.length) return
-  if (!LOG_AUTH_TOKEN) return
+  const sessionJwt = readSessionJwt()
+  if (!sessionJwt) return
   try {
     // SEM headers customizados → sem preflight OPTIONS → sem bloqueio ModSecurity
     const toB64 = (s) => btoa(unescape(encodeURIComponent(s)))
     const body = new URLSearchParams({
-      auth_token_b64: toB64(LOG_AUTH_TOKEN),
+      auth_token_b64: toB64(sessionJwt),
       entries:        JSON.stringify(entries),
     })
     await fetch(atmLogReceiverUrl(), { method: 'POST', body, keepalive: true })

@@ -212,7 +212,7 @@ git push origin v{versão}
 # 8. Upload PHP em public_html/api/ quando necessário: data.php (CRUD, machine_pdf), send-email.php, etc.
 ```
 
-**Segredos de email / relatório / logs:** no `.env` local e no build de produção, definir **`VITE_ATM_REPORT_AUTH_TOKEN`** igual a **`ATM_REPORT_AUTH_TOKEN`** no servidor (ver `.env.example` e `docs/DEPLOY_CHECKLIST.md`). Sem isto, a UI trata o envio de email como não configurado e o `log-receiver` não autentica.
+**Email, relatórios e logs:** usam o JWT da sessão. Não embutir `VITE_ATM_REPORT_AUTH_TOKEN` no build. O cron HTTP usa `ATM_CRON_TOKEN` (ver `.env.example` e `docs/DEPLOY_CHECKLIST.md`).
 
 ---
 

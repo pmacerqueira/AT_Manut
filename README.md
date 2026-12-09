@@ -45,13 +45,14 @@ Aplicação web PWA para gestão de manutenções preventivas e reparações de 
 
 ## Credenciais
 
-| Utilizador | Password      | Role    |
-|------------|---------------|---------|
-| `Admin`    | `admin123%`   | Admin   |
-| `ATecnica` | `tecnica123%` | Técnico |
+| Utilizador | Role    |
+|------------|---------|
+| `Admin`    | Admin   |
+| `ATecnica` | Técnico |
 
-> As credenciais são verificadas pelo backend PHP/MySQL no cPanel.
-> A sessão usa JWT em `sessionStorage` — termina ao fechar o browser.
+As passwords ficam só na base de dados (hash). Não estão neste repositório.
+Se a instalação ainda usa as passwords iniciais antigas, devem ser substituídas.
+A sessão usa JWT em `sessionStorage` e termina ao fechar o browser.
 
 ---
 

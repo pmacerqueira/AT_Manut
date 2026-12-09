@@ -13,9 +13,7 @@
 
 2. **Browser:** Chrome, Edge ou Firefox (com DevTools)
 
-3. **Credenciais:**
-   - Username: `Admin` / Password: `admin123%`
-   - OU Username: `ATecnica` / Password: `tecnica123%`
+3. **Credenciais:** em localhost, as contas de desenvolvimento `Admin` e `ATecnica` (ver `AuthContext.jsx`). Em produção, a password da base de dados — não está neste documento.
 
 ---
 
@@ -31,7 +29,7 @@ Verificar que o cache local é criado e populado quando a aplicação carrega on
 
 2. **Fazer login:**
    - Username: `Admin`
-   - Password: `admin123%`
+   - Password: a da conta de desenvolvimento local, ou a da base de dados se o teste for contra o servidor
    - Clicar em "Entrar"
 
 3. **Aguardar Dashboard carregar:**

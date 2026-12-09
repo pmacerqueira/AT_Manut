@@ -36,6 +36,12 @@
 ini_set('display_errors', '0');
 error_reporting(E_ALL & ~E_NOTICE);
 
+if (PHP_SAPI !== 'cli' && PHP_SAPI !== 'phpdbg') {
+    http_response_code(403);
+    header('Content-Type: text/plain; charset=utf-8');
+    exit('Indisponivel.');
+}
+
 // Pipes de correio: qualquer byte em STDOUT pode fazer o Exim reportar falha de entrega.
 ob_start();
 

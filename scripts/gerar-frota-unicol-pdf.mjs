@@ -4,6 +4,7 @@
  * Uso: npx vite-node scripts/gerar-frota-unicol-pdf.mjs [--out=caminho.pdf]
  */
 import fs from 'fs'
+import { requireAdminPassword } from './lib/adminPassword.mjs'
 import path from 'path'
 import { fileURLToPath } from 'url'
 import { gerarRelatorioFrotaPdf } from '../src/utils/gerarRelatorioFrota.js'
@@ -33,7 +34,7 @@ async function login() {
   form.set('r', 'auth')
   form.set('action', 'login')
   form.set('username', 'Admin')
-  form.set('password', 'admin123%')
+  form.set('password', requireAdminPassword())
   const resp = await fetch(API, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },

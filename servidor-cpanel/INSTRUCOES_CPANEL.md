@@ -61,15 +61,13 @@ public_html/
   ...
 ```
 
-### Passo 2 — Definir o token secreto
+### Passo 2 — Quem pode enviar email
 
-O token impede que terceiros utilizem o endpoint para enviar spam.
+O envio (`send-email.php`, `send-report.php`) e os logs (`log-receiver.php`) exigem a sessão de quem está autenticado na aplicação (JWT). Não há segredo partilhado dentro do JavaScript.
 
-**a) No servidor** — definir **`ATM_REPORT_AUTH_TOKEN`**. Em produção actual (LiteSpeed + LSPHP, `mod_env` indisponível — ver **[`docs/CPANEL-RUNBOOK-SEGREDOS.md`](../docs/CPANEL-RUNBOOK-SEGREDOS.md)**): o valor é injectado via `RewriteRule [E=ATM_REPORT_AUTH_TOKEN:…]` no `.htaccess` da pasta `api/`, ou em paralelo pelo ficheiro dedicado **`atm_report_auth.secret.php`** (mecanismo simples gerado por `npm run gen:report-auth`, ver **[`docs/MEMORIA-SEGREDO-EMAIL-E-LOGS.md`](../docs/MEMORIA-SEGREDO-EMAIL-E-LOGS.md)**). O painel cPanel → Environment Variables **não** é usado neste plano — esse caminho é ignorado pelo LSPHP. Os scripts `send-email.php`, `send-report.php`, `log-receiver.php` e o cron HTTP leem via `atm_report_auth.php`; **não** há token por omissão no código — sem variável, respondem **503** `misconfigured`.
+O cron por URL usa outro segredo, `ATM_CRON_TOKEN`, de preferência no cabeçalho `X-Cron-Token`. Gerar com `npm run gen:report-auth` e enviar `atm_report_auth.secret.php` para `public_html/api/` (não vai para o Git). Sem esse segredo, o cron HTTP responde 503; a linha de comandos não precisa dele.
 
-**b) Na app React** — definir **`VITE_ATM_REPORT_AUTH_TOKEN`** no `.env` local e **no ambiente de build** (o valor é embutido por `npm run build`). Deve coincidir com `ATM_REPORT_AUTH_TOKEN` no servidor. Ver `src/config/emailConfig.js` e `.env.example`. **Não** commitar o `.env` com segredos.
-
-**Nota:** O `send-report.php` também exige `auth_token` no body. A app envia-o automaticamente (EnviarEmailModal, EnviarDocumentoModal).
+**Nota:** a app envia o JWT no campo `auth_token`. Publicar a API e a app ao mesmo tempo.
 
 ### Sandbox automático (localhost / Vite / Playwright)
 

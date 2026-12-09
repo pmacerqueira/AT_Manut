@@ -1,10 +1,8 @@
-# Memória — segredo de email, relatórios e logs (AT_Manut)
+# Memória — sessão de email e segredo do cron (AT_Manut)
 
-**Para quê serve:** a app e o servidor usam **um único segredo** para enviar emails (`send-email.php`), relatórios HTML (`send-report.php`), e para o browser enviar logs (`log-receiver.php`). O cron por **URL** também usa o mesmo valor na query `?token=`.
+**Email, relatórios e logs** autenticam com o JWT de quem fez login. Esse segredo **não** entra no JavaScript.
 
-**Nome técnico:** `ATM_REPORT_AUTH_TOKEN` no PHP; no PC, para construir a app: `VITE_ATM_REPORT_AUTH_TOKEN` (fica dentro do JavaScript após `npm run build`).
-
-**Regra de ouro:** esse valor **não** está no GitHub. Vive só no **servidor** e no teu **`.env.local`** (ou variáveis do cPanel).
+**Cron por URL** usa `ATM_CRON_TOKEN`, só no servidor. O valor antigo `ATM_REPORT_AUTH_TOKEN` só serve se o cron ainda não tiver segredo próprio. Não o coloques no build.
 
 ---
 
@@ -17,10 +15,8 @@
    npm run gen:report-auth
    ```
 
-   Isto cria dois ficheiros **só na tua máquina** (estão no `.gitignore`, não sobem para o Git):
-
-   - `servidor-cpanel/api/atm_report_auth.secret.php` — leva este ficheiro para o servidor.
-   - `.env.local` — passa a ter a linha `VITE_ATM_REPORT_AUTH_TOKEN=...` para o build da app.
+   Isto cria `servidor-cpanel/api/atm_report_auth.secret.php` **só na tua máquina** (está no `.gitignore`) com `ATM_CRON_TOKEN`. Leva esse ficheiro para o servidor.
+   Não grava token no `.env.local`. Se lá existir `VITE_ATM_REPORT_AUTH_TOKEN`, o comando apaga essa linha.
 
 2. **No servidor** (`public_html/api/`), o PHP lê o segredo por esta ordem (actualizada 2026-04-24 — ver **[`CPANEL-RUNBOOK-SEGREDOS.md`](CPANEL-RUNBOOK-SEGREDOS.md)**):
 
@@ -39,7 +35,7 @@
    npm run deploy:at-manut -- --yes
    ```
 
-   Sem o passo `gen:report-auth` antes do build, a app **não** envia email (token vazio).
+   A app envia email com a sessão de login. O `gen:report-auth` só é preciso para o cron HTTP.
 
 ---
 

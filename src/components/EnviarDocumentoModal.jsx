@@ -3,7 +3,7 @@ import { Mail } from 'lucide-react'
 import { escapeHtml, safeHttpUrl } from '../utils/sanitize'
 import { useToast } from './Toast'
 import { useGlobalLoading } from '../context/GlobalLoadingContext'
-import { EMAIL_CONFIG, getSendReportUrl } from '../config/emailConfig'
+import { getSendReportUrl, readSessionJwt } from '../config/emailConfig'
 import { APP_FOOTER_TEXT } from '../config/version'
 
 const CC_NAVEL = 'comercial@navel.pt'
@@ -50,7 +50,7 @@ export default function EnviarDocumentoModal({ isOpen, onClose, documento, maqui
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          auth_token: EMAIL_CONFIG.AUTH_TOKEN,
+          auth_token: readSessionJwt(),
           destinatario: email,
           cc: CC_NAVEL,
           assunto,

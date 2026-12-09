@@ -3,6 +3,7 @@
  * Uso: node scripts/audit-2026-cadeia-manutencoes.mjs [--json]
  */
 import { addDaysIso } from '../src/domain/agendaAuditDomain.js'
+import { requireAdminPassword } from './lib/adminPassword.mjs'
 import {
   periodicidadeEfetivaParaMaquina,
   recalcularAgendaMaquinaNoAcc,
@@ -24,7 +25,7 @@ async function login() {
   form.set('r', 'auth')
   form.set('action', 'login')
   form.set('username', 'Admin')
-  form.set('password', 'admin123%')
+  form.set('password', requireAdminPassword())
   const resp = await fetch(API, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
