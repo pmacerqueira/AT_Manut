@@ -3,6 +3,7 @@
  * Uso: npx vite-node scripts/regen-relatorio-unicol.mjs 2026.MP.00131
  */
 import fs from 'fs'
+import { requireAdminPassword } from './lib/adminPassword.mjs'
 import path from 'path'
 import { fileURLToPath } from 'url'
 import { buildRelatorioManutencaoPdfArgs } from '../src/utils/relatorioManutencaoPayload.js'
@@ -19,7 +20,7 @@ if (!NUM) {
 async function login() {
   const form = new URLSearchParams()
   form.set('_t', ''); form.set('r', 'auth'); form.set('action', 'login')
-  form.set('username', 'Admin'); form.set('password', 'admin123%')
+  form.set('username', 'Admin'); form.set('password', requireAdminPassword())
   const resp = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' }, body: form })
   const json = await resp.json()
   if (!json.ok) throw new Error(json.message)

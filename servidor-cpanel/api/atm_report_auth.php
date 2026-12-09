@@ -39,27 +39,50 @@ if (!function_exists('atm_report_auth_bootstrap_env')) {
     }
 }
 
+if (!function_exists('atm_report_env')) {
+    function atm_report_env(string $key): string
+    {
+        $g = getenv($key);
+        if (is_string($g) && $g !== '') {
+            return $g;
+        }
+        if (isset($_ENV[$key]) && is_string($_ENV[$key]) && $_ENV[$key] !== '') {
+            return $_ENV[$key];
+        }
+        if (isset($_SERVER[$key]) && is_string($_SERVER[$key]) && $_SERVER[$key] !== '') {
+            return $_SERVER[$key];
+        }
+        return '';
+    }
+}
+
 if (!function_exists('atm_report_auth_token')) {
     function atm_report_auth_token(): string
     {
         atm_report_auth_bootstrap_env();
-        $from = static function (string $k): string {
-            $g = getenv($k);
-            if (is_string($g) && $g !== '') {
-                return $g;
-            }
-            if (isset($_ENV[$k]) && is_string($_ENV[$k]) && $_ENV[$k] !== '') {
-                return $_ENV[$k];
-            }
-            if (isset($_SERVER[$k]) && is_string($_SERVER[$k]) && $_SERVER[$k] !== '') {
-                return $_SERVER[$k];
-            }
-            return '';
-        };
-        $v = $from('ATM_REPORT_AUTH_TOKEN');
+        $v = atm_report_env('ATM_REPORT_AUTH_TOKEN');
         if ($v !== '') {
             return $v;
         }
-        return $from('REDIRECT_ATM_REPORT_AUTH_TOKEN');
+        return atm_report_env('REDIRECT_ATM_REPORT_AUTH_TOKEN');
+    }
+}
+
+if (!function_exists('atm_cron_http_token')) {
+    /**
+     * Segredo só do cron. Se ATM_CRON_TOKEN existir, o token antigo do bundle deixa de chegar ao cron.
+     */
+    function atm_cron_http_token(): string
+    {
+        atm_report_auth_bootstrap_env();
+        $dedicated = atm_report_env('ATM_CRON_TOKEN');
+        if ($dedicated !== '') {
+            return $dedicated;
+        }
+        $redir = atm_report_env('REDIRECT_ATM_CRON_TOKEN');
+        if ($redir !== '') {
+            return $redir;
+        }
+        return atm_report_auth_token();
     }
 }

@@ -102,7 +102,16 @@ header('Vary: Origin');
 header('Access-Control-Allow-Methods: POST, OPTIONS');
 header('Access-Control-Allow-Headers: Content-Type, X-Requested-With');
 header('Content-Type: application/json; charset=utf-8');
-header('X-Content-Type-Options: nosniff');
+$__hdr = __DIR__ . '/atm_http_headers.php';
+if (!is_file($__hdr)) {
+    $__hdr = __DIR__ . '/api/atm_http_headers.php';
+}
+if (is_file($__hdr)) {
+    require_once $__hdr;
+    atm_send_baseline_headers();
+} else {
+    header('X-Content-Type-Options: nosniff');
+}
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') { http_response_code(204); exit; }
 if ($_SERVER['REQUEST_METHOD'] !== 'POST')    { http_response_code(405); echo '{"ok":false,"message":"Metodo nao permitido."}'; exit; }
 
@@ -122,8 +131,7 @@ set_error_handler(function ($no, $str, $file, $line) use ($atm_log_loaded) {
     $fatal = in_array($no, [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR, E_USER_ERROR]);
     if ($fatal) {
         http_response_code(500);
-        $msg = str_replace(['"', "\n", "\r"], ["'", ' ', ''], $str);
-        echo '{"ok":false,"message":"Erro PHP (' . $no . '): ' . $msg . '"}';
+        echo '{"ok":false,"message":"Erro interno do servidor."}';
         exit;
     }
     return true;
@@ -134,24 +142,11 @@ register_shutdown_function(function () use ($atm_log_loaded) {
         @error_log(date('Y-m-d H:i:s') . ' FATAL: ' . $e['message'] . "\n", 3, __DIR__ . '/atm_debug.log');
         if ($atm_log_loaded) atm_log_api('fatal', 'send-email', 'shutdown', $e['message'] ?? 'Erro fatal', ['file' => basename($e['file'] ?? '?'), 'line' => $e['line'] ?? 0]);
         if (!headers_sent()) http_response_code(500);
-        $msg = str_replace(['"', "\n", "\r"], ["'", ' ', ''], $e['message']);
-        echo '{"ok":false,"message":"Fatal PHP: ' . $msg . '"}';
+        echo '{"ok":false,"message":"Erro interno do servidor."}';
     }
 });
 
 // ══ 4. CONFIG ════════════════════════════════════════════════════════════════
-$__atm_ra = __DIR__ . '/atm_report_auth.php';
-if (!is_file($__atm_ra)) {
-    $__atm_ra = __DIR__ . '/api/atm_report_auth.php';
-}
-require_once $__atm_ra;
-$__reportTok = atm_report_auth_token();
-if ($__reportTok === '') {
-    http_response_code(503);
-    echo json_encode(['ok' => false, 'code' => 'misconfigured', 'message' => 'ATM_REPORT_AUTH_TOKEN em falta no servidor.']);
-    exit;
-}
-define('AUTH_TOKEN', $__reportTok);
 define('FROM_EMAIL', 'no-reply@navel.pt');
 define('REPLY_TO',   'comercial@navel.pt');
 /** Alinhar com `src/constants/empresa.js` (frontend) — única fonte de verdade para copy/paste PHP */
@@ -248,11 +243,19 @@ $tipo_intervencao       = $g('tipo_intervencao');
 $periodicidade_label    = $g('periodicidade_label');
 $data_agendamento       = $g('data_agendamento');
 
-// Auth
-if ($token !== AUTH_TOKEN) {
-    http_response_code(403);
-    echo json_encode(['ok' => false, 'message' => 'Acesso negado.']);
-    exit;
+// Auth — sessão da aplicação. O segredo partilhado já não autoriza envio.
+$__userAuth = __DIR__ . '/atm_user_auth.php';
+if (!is_file($__userAuth)) {
+    $__userAuth = __DIR__ . '/api/atm_user_auth.php';
+}
+require_once $__userAuth;
+$claims = atm_require_user_jwt($token);
+if ($atm_log_loaded) {
+    $GLOBALS['_atm_log_user'] = $claims['username'] ?? 'send-email';
+}
+if (!atm_throttle_consume(hash('sha256', 'mail|' . ($claims['sub'] ?? '')), 40, 900)) {
+    header('Retry-After: 900');
+    json_error('Demasiados envios num curto espaço de tempo. Aguarde alguns minutos.', 429);
 }
 
 if (atm_request_from_local_dev()) {

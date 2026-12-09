@@ -5,6 +5,7 @@
 import {
   recalcularPeriodicasNoEstado,
 } from '../src/domain/agendaDomain.js'
+import { requireAdminPassword } from './lib/adminPassword.mjs'
 import { INTERVALOS } from '../src/domain/equipamentoDomain.js'
 import { proximoNumeroRelatorioSequencial } from '../src/domain/relatorioDomain.js'
 
@@ -31,7 +32,7 @@ async function login() {
   form.set('r', 'auth')
   form.set('action', 'login')
   form.set('username', 'Admin')
-  form.set('password', 'admin123%')
+  form.set('password', requireAdminPassword())
   const resp = await fetch(API, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },

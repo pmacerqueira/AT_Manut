@@ -1,3 +1,4 @@
+import { requireAdminPassword } from './lib/adminPassword.mjs'
 /**
  * Actualiza notas dos relatórios RAV4800 437 — reparação (2025) vs verificação (2026).
  * Uso: node scripts/fix-unicol-rav4800-notas-reparacao.mjs [--dry]
@@ -34,7 +35,7 @@ async function login() {
   form.set('r', 'auth')
   form.set('action', 'login')
   form.set('username', 'Admin')
-  form.set('password', 'admin123%')
+  form.set('password', requireAdminPassword())
   const json = await fetch(API, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },

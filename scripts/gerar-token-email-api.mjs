@@ -1,7 +1,7 @@
 /**
  * Gera um segredo forte e cria (ou actualiza) ficheiros LOCAIS que NÃO vão para o Git:
  *   - servidor-cpanel/api/atm_report_auth.secret.php  → enviar para public_html/api/ no servidor
- *   - .env.local → VITE_ATM_REPORT_AUTH_TOKEN (usado pelo Vite em npm run build)
+ *     Define ATM_CRON_TOKEN. Não grava segredo no JavaScript.
  *
  * Uso: na pasta AT_Manut → npm run gen:report-auth
  */
@@ -18,40 +18,34 @@ const secretPhp = join(root, 'servidor-cpanel', 'api', 'atm_report_auth.secret.p
 const secretBody = `<?php
 declare(strict_types=1);
 /**
- * Segredo para email / relatório / log-receiver — gerado por npm run gen:report-auth
+ * Segredo só do cron HTTP — gerado por npm run gen:report-auth
  * NUNCA commitar este ficheiro (está no .gitignore).
+ * Email, relatórios e logs autenticam com o JWT da sessão.
  */
-putenv('ATM_REPORT_AUTH_TOKEN=${token}');
+putenv('ATM_CRON_TOKEN=${token}');
 `
 writeFileSync(secretPhp, secretBody, 'utf8')
 
 const envLocal = join(root, '.env.local')
-let envText = ''
 if (existsSync(envLocal)) {
-  envText = readFileSync(envLocal, 'utf8')
+  const envText = readFileSync(envLocal, 'utf8')
+  const stripped = envText
+    .replace(/^VITE_ATM_REPORT_AUTH_TOKEN=.*\n?/m, '')
+    .replace(/^# Token partilhado com ATM_REPORT_AUTH_TOKEN no servidor.*\n?/m, '')
+  if (stripped !== envText) writeFileSync(envLocal, stripped, 'utf8')
 }
-const key = 'VITE_ATM_REPORT_AUTH_TOKEN'
-const line = `${key}=${token}`
-if (new RegExp(`^${key}=`, 'm').test(envText)) {
-  envText = envText.replace(new RegExp(`^${key}=.*$`, 'm'), line)
-} else {
-  envText = envText.replace(/\s*$/, '')
-  envText += (envText && !envText.endsWith('\n') ? '\n' : '') + '\n# Token partilhado com ATM_REPORT_AUTH_TOKEN no servidor (npm run gen:report-auth)\n' + line + '\n'
-}
-writeFileSync(envLocal, envText, 'utf8')
 
 console.log(`
-✅ Token gerado (64 caracteres hex). Ficheiros actualizados apenas na tua máquina:
+Token de cron gerado (64 caracteres hex), só na tua máquina:
 
-   • ${secretPhp}
-   • ${envLocal}
+   ${secretPhp}
 
-Próximos passos (uma vez):
-   1) Envia atm_report_auth.secret.php para o servidor: public_html/api/
-      (ou usa deploy no repo navel-site — ver docs/MEMORIA-SEGREDO-EMAIL-E-LOGS.md)
-   2) Envia atm_report_auth.php e .htaccess actualizados se ainda não estiverem no servidor
-   3) cd AT_Manut && npm run build
-   4) cd navel-site && npm run deploy:at-manut -- --yes
+O JavaScript deixa de levar este segredo. Email e logs usam a sessão de login.
 
-Não copies o token para chats nem para ficheiros versionados no Git.
+Próximos passos:
+   1) Envia atm_report_auth.secret.php para public_html/api/
+   2) Actualiza o cron HTTP para o cabeçalho X-Cron-Token com este valor novo
+   3) Publica a API e a app no mesmo deploy
+
+Não copies o token para chats nem para ficheiros no Git.
 `)

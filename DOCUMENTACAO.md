@@ -194,10 +194,12 @@ c:\Cursor_Projetos\NAVEL\AT_Manut\
 
 ### Roles
 
-| Role | Credenciais (produção) | Capacidades |
-|------|------------------------|-------------|
-| `admin` | `Admin` / `admin123%` | Tudo — CRUD completo, Definições, Logs, config alertas, eliminar reparações |
-| `tecnico` | `ATecnica` / `tecnica123%` | Ver e executar manutenções/reparações, ver relatórios, calendário |
+| Role | Utilizador | Capacidades |
+|------|------------|-------------|
+| `admin` | `Admin` | Tudo — CRUD completo, Definições, Logs, config alertas, eliminar reparações |
+| `tecnico` | `ATecnica` | Ver e executar manutenções/reparações, ver relatórios, calendário |
+
+As passwords não são publicadas. Estão na base de dados, em hash. Contas criadas com as passwords iniciais antigas devem ser actualizadas.
 
 ### Permissões detalhadas
 

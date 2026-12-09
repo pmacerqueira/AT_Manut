@@ -14,7 +14,7 @@ import { formatDataHoraAzores, formatDataAzores } from '../utils/datasAzores'
 import { buildProximasManutencoesManutencao, resolvePeriodicidadeManutencao } from '../utils/relatorioManutencaoPayload'
 import { getHeaderLogosB64ForEmail } from '../utils/gerarPdfRelatorio'
 import { resolveChecklist } from '../utils/resolveChecklist'
-import { EMAIL_CONFIG, getSendEmailUrl, getSendReportUrl, isEmailConfigured } from '../config/emailConfig'
+import { getSendEmailUrl, getSendReportUrl, isEmailConfigured, readSessionJwt } from '../config/emailConfig'
 import { APP_VERSION } from '../config/version'
 import { EMPRESA } from '../constants/empresa'
 import { declaracaoLegislacaoVariantFromCategoriaNome, resolveDeclaracaoCliente } from '../constants/relatorio'
@@ -276,7 +276,7 @@ export async function enviarRelatorioEmail({
       }
 
       const payload = {
-        auth_token:       EMAIL_CONFIG.AUTH_TOKEN,
+        auth_token:       readSessionJwt(),
         app_version:      APP_VERSION,
         to_email:         emailDestinatario.trim(),
         to_name:          cliente?.nome ?? '',
@@ -426,7 +426,7 @@ export async function enviarRelatorioHtmlEmail({
   let bodyStr = ''
   try {
     bodyStr = JSON.stringify({
-      auth_token: EMAIL_CONFIG.AUTH_TOKEN,
+      auth_token: readSessionJwt(),
       destinatario: destinatario.trim(),
       cc,
       assunto: assunto || `Relatório — ${EMPRESA.marcaCurta}`,
@@ -510,7 +510,7 @@ export async function enviarLembreteEmail({ emailDestinatario, clienteNome, aler
   if (isEmailConfigured()) {
     try {
       const payload = {
-        auth_token:     EMAIL_CONFIG.AUTH_TOKEN,
+        auth_token:     readSessionJwt(),
         app_version:    APP_VERSION,
         tipo_email:     'lembrete',
         to_email:       emailDestinatario.trim(),

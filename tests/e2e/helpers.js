@@ -689,7 +689,7 @@ export async function setupApiMock(page, { failFetch = false, customData = {}, a
 
 // ── Login via UI ──────────────────────────────────────────────────────────────
 
-// Credenciais Admin: password pode ser sobrescrita via env ATM_ADMIN_PASSWORD (ex: admin123%)
+// Credenciais Admin: password pode ser sobrescrita via env ATM_ADMIN_PASSWORD
 export async function doLogin(page, { username = 'Admin', password = process.env.ATM_ADMIN_PASSWORD || 'admin123' } = {}) {
   await page.goto('/manut/login')
   await page.waitForLoadState('domcontentloaded')

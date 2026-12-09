@@ -199,6 +199,7 @@ export default function MaquinaBibliotecaNavel({ maquina, onItemsChange }) {
             id="bib-navel-upload"
             ref={fileInputRef}
             type="file"
+            accept=".pdf,.png,.jpg,.jpeg,.webp,.doc,.docx,.xls,.xlsx,.txt,application/pdf"
             style={{ display: 'none' }}
             disabled={uploading}
             onChange={handlePickFile}

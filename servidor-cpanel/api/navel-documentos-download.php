@@ -11,6 +11,7 @@ ini_set('display_errors', '0');
 require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/db.php';
 require_once __DIR__ . '/navel-doc-lib.php';
+require_once __DIR__ . '/atm_http_headers.php';
 
 $_cors_origin = $_SERVER['HTTP_ORIGIN'] ?? '';
 $_cors_allowed = ['https://www.navel.pt', 'https://navel.pt', 'http://www.navel.pt', 'http://navel.pt', 'http://localhost:5173', 'http://localhost:4173'];
@@ -19,7 +20,7 @@ header('Vary: Origin');
 header('Access-Control-Allow-Methods: POST, OPTIONS');
 header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Requested-With');
 header('Access-Control-Max-Age: 3600');
-header('X-Content-Type-Options: nosniff');
+atm_send_baseline_headers();
 
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
     http_response_code(204);
@@ -46,13 +47,7 @@ $token = trim((string) ($body['_t'] ?? ''));
 $path = trim((string) ($body['path'] ?? ''));
 $inline = !empty($body['inline']);
 
-$auth = jwt_decode($token);
-if (!$auth) {
-    http_response_code(401);
-    header('Content-Type: application/json; charset=utf-8');
-    echo '{"ok":false,"message":"Sessão expirada."}';
-    exit;
-}
+$auth = atm_require_user_jwt($token);
 
 $norm = atm_navel_doc_sanitize_assistencia_rel_path(str_replace('\\', '/', $path));
 if ($norm === null) {
@@ -117,28 +112,29 @@ if ($http < 200 || $http >= 300) {
 }
 
 $contentType = 'application/octet-stream';
-$contentDisposition = null;
-$contentLength = null;
 foreach (explode("\r\n", $headerBlock) as $line) {
     if (stripos($line, 'Content-Type:') === 0) {
         $contentType = trim(substr($line, strlen('Content-Type:')));
     }
-    if (stripos($line, 'Content-Disposition:') === 0) {
-        $contentDisposition = trim(substr($line, strlen('Content-Disposition:')));
-    }
-    if (stripos($line, 'Content-Length:') === 0) {
-        $contentLength = trim(substr($line, strlen('Content-Length:')));
-    }
 }
-
-header('Content-Type: ' . $contentType);
-if ($contentDisposition) {
-    header('Content-Disposition: ' . $contentDisposition);
-}
-if ($contentLength !== null && is_numeric($contentLength)) {
-    header('Content-Length: ' . $contentLength);
+$contentType = str_replace(["\r", "\n", "\0"], '', $contentType);
+$mimeOnly = strtolower(trim(explode(';', $contentType)[0]));
+$inlineSafe = ['application/pdf', 'image/jpeg', 'image/png', 'image/gif', 'image/webp'];
+$allowInline = $inline && in_array($mimeOnly, $inlineSafe, true);
+if (!$allowInline) {
+    $contentType = 'application/octet-stream';
+    $base = basename(str_replace('\\', '/', $norm));
+    $base = preg_replace('/[^A-Za-z0-9._-]+/', '_', $base) ?? 'documento';
+    $base = trim($base, '._');
+    if ($base === '') {
+        $base = 'documento';
+    }
+    header('Content-Disposition: attachment; filename="' . $base . '"');
 } else {
-    header('Content-Length: ' . (string) strlen($fileBody));
+    header('Content-Disposition: inline');
 }
+header('Content-Security-Policy: default-src \'none\'; sandbox');
+header('Content-Type: ' . $contentType);
+header('Content-Length: ' . (string) strlen($fileBody));
 
 echo $fileBody;

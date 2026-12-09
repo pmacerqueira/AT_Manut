@@ -12,19 +12,13 @@
  */
 
 import { ATM_API_CANONICAL_ORIGIN } from './apiBase'
+import { readSessionJwt } from '../services/sessionToken'
 
-/** Mesmo segredo que `ATM_REPORT_AUTH_TOKEN` no servidor (obrigatório no build de produção). */
-const AUTH_FROM_ENV = (import.meta.env.VITE_ATM_REPORT_AUTH_TOKEN || '').trim()
+export { readSessionJwt }
 
 export const EMAIL_CONFIG = {
   /** Referência documental; na app usar `getSendEmailUrl()` (host canónico + dev/proxy). */
   ENDPOINT_URL: `${ATM_API_CANONICAL_ORIGIN}/api/send-email.php`,
-
-  /**
-   * Token de autenticação — idêntico a `ATM_REPORT_AUTH_TOKEN` nos PHP (send-email, send-report, log-receiver).
-   * Definir em `.env` local: `VITE_ATM_REPORT_AUTH_TOKEN=...` e no pipeline de build para deploy.
-   */
-  AUTH_TOKEN: AUTH_FROM_ENV,
 
   /** Endereço de resposta visível pelo cliente (remetente visível: no-reply@navel.pt). */
   REPLY_TO: 'comercial@navel.pt',
@@ -97,5 +91,5 @@ export function getSendReportUrl() {
   return `${ATM_API_CANONICAL_ORIGIN}/api/send-report.php`
 }
 
-/** True quando o token de envio de email / relatório está definido no bundle. */
-export const isEmailConfigured = () => EMAIL_CONFIG.AUTH_TOKEN.length > 0
+/** True quando há sessão: o envio usa o JWT, não um segredo embutido no bundle. */
+export const isEmailConfigured = () => readSessionJwt().length > 20

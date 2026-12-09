@@ -1,3 +1,4 @@
+import { requireAdminPassword } from './lib/adminPassword.mjs'
 /**
  * UNICOL RAV4800 S/N 437 — copia checklist sub2 → 4 colunas fixas + actualiza relatórios.
  * Uso: node scripts/fix-unicol-rav4800-checklist.mjs [--dry]
@@ -29,7 +30,7 @@ async function login() {
   form.set('r', 'auth')
   form.set('action', 'login')
   form.set('username', 'Admin')
-  form.set('password', 'admin123%')
+  form.set('password', requireAdminPassword())
   const resp = await fetch(API, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },

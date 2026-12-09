@@ -11,6 +11,7 @@ ini_set('display_errors', '0');
 require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/db.php';
 require_once __DIR__ . '/navel-doc-lib.php';
+require_once __DIR__ . '/atm_http_headers.php';
 
 $_cors_origin = $_SERVER['HTTP_ORIGIN'] ?? '';
 $_cors_allowed = ['https://www.navel.pt', 'https://navel.pt', 'http://www.navel.pt', 'http://navel.pt', 'http://localhost:5173', 'http://localhost:4173'];
@@ -20,7 +21,7 @@ header('Access-Control-Allow-Methods: POST, OPTIONS');
 header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Requested-With');
 header('Access-Control-Max-Age: 3600');
 header('Content-Type: application/json; charset=utf-8');
-header('X-Content-Type-Options: nosniff');
+atm_send_baseline_headers();
 
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
     http_response_code(204);
@@ -34,12 +35,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 }
 
 $token = trim((string) ($_POST['_t'] ?? ''));
-$auth = jwt_decode($token);
-if (!$auth) {
-    http_response_code(401);
-    echo json_encode(['ok' => false, 'message' => 'Sessão expirada.']);
-    exit;
-}
+$auth = atm_require_user_jwt($token);
 
 $relDirRaw = str_replace('\\', '/', (string) ($_POST['path'] ?? ''));
 $relDir = atm_navel_doc_sanitize_assistencia_rel_path($relDirRaw);
@@ -127,7 +123,11 @@ if ($bearer === '') {
 
 $tmp = (string) ($_FILES['file']['tmp_name'] ?? '');
 $name = basename(str_replace('\\', '/', (string) ($_FILES['file']['name'] ?? '')));
-if ($tmp === '' || $name === '' || str_contains($name, '..')) {
+$unsafeName = $name === ''
+    || str_contains($name, '..')
+    || str_contains($name, "\0")
+    || preg_match('/\.(php|phtml|phar|cgi|pl|asp|aspx|jsp|js|mjs|html|htm|svg|xhtml|shtml|htaccess)(\.|$)/i', $name) === 1;
+if ($tmp === '' || $unsafeName) {
     http_response_code(400);
     echo json_encode(['ok' => false, 'message' => 'Nome de ficheiro inválido.']);
     exit;

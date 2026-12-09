@@ -39,6 +39,14 @@ $_a = ['https://www.navel.pt', 'https://navel.pt', 'http://localhost:5173', 'htt
 header('Access-Control-Allow-Origin: ' . (in_array($_o, $_a, true) ? $_o : 'https://www.navel.pt'));
 header('Vary: Origin');
 header('Content-Type: application/json; charset=utf-8');
+$__hdr = __DIR__ . '/atm_http_headers.php';
+if (!is_file($__hdr)) {
+    $__hdr = __DIR__ . '/api/atm_http_headers.php';
+}
+if (is_file($__hdr)) {
+    require_once $__hdr;
+    atm_send_baseline_headers();
+}
 header('Access-Control-Allow-Methods: GET, HEAD, POST, OPTIONS');
 header('Access-Control-Allow-Headers: Content-Type, X-Requested-With');
 
@@ -60,21 +68,13 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit;
 }
 
-// ── Autenticação ─────────────────────────────────────────────────────────────
-$__atm_ra = __DIR__ . '/atm_report_auth.php';
-if (!is_file($__atm_ra)) {
-    $__atm_ra = __DIR__ . '/api/atm_report_auth.php';
+// ── Autenticação (sessão da aplicação, não o segredo partilhado) ─────────────
+$__userAuth = __DIR__ . '/atm_user_auth.php';
+if (!is_file($__userAuth)) {
+    $__userAuth = __DIR__ . '/api/atm_user_auth.php';
 }
-require_once $__atm_ra;
-$__reportTok = atm_report_auth_token();
-if ($__reportTok === '') {
-    http_response_code(503);
-    echo json_encode(['ok' => false, 'code' => 'misconfigured', 'message' => 'ATM_REPORT_AUTH_TOKEN em falta no servidor.']);
-    exit;
-}
-define('AUTH_TOKEN', $__reportTok);
+require_once $__userAuth;
 
-// Token em base64 (sem $ # ! → WAF não filtra); fallback para texto plano
 function b64safe_log($str) {
     if (empty($str)) return '';
     $d = base64_decode($str, true);
@@ -82,11 +82,7 @@ function b64safe_log($str) {
 }
 $token = b64safe_log($_POST['auth_token_b64'] ?? '')
        ?: trim($_POST['auth_token'] ?? '');
-if ($token !== AUTH_TOKEN) {
-    http_response_code(403);
-    echo json_encode(['ok' => false, 'message' => 'Token invalido.']);
-    exit;
-}
+atm_require_user_jwt($token);
 
 // ── Receber e validar payload ─────────────────────────────────────────────────
 $entries_json = $_POST['entries'] ?? '';

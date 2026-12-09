@@ -26,6 +26,9 @@
   <FilesMatch "^ingest-istobal-retro\.php$">
     Require all denied
   </FilesMatch>
+  <FilesMatch "^(bulk-.*|parse-istobal-email)\.php$">
+    Require all denied
+  </FilesMatch>
   <FilesMatch "^config\.deploy-secrets\.php(\.disabled-.*)?$">
     Require all denied
   </FilesMatch>
