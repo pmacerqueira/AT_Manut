@@ -9,6 +9,16 @@ describe('mergeRelatoriosMantendoEnvio', () => {
     const merged = mergeRelatoriosMantendoEnvio(prev, incoming)
     assert.equal(merged[0].enviadoParaCliente.email, 'a@b.pt')
   })
+
+  it('keeps photos already stored when the new list omitted them', () => {
+    const prev = [{ id: 'r1', fotos: ['data:image/jpeg,abc'], assinaturaDigital: 'data:image/png,sig', listaSemAnexos: false }]
+    const incoming = [{ id: 'r1', notas: 'nova', listaSemAnexos: true }]
+    const merged = mergeRelatoriosMantendoEnvio(prev, incoming)
+    assert.equal(merged[0].notas, 'nova')
+    assert.deepEqual(merged[0].fotos, ['data:image/jpeg,abc'])
+    assert.equal(merged[0].assinaturaDigital, 'data:image/png,sig')
+    assert.equal(merged[0].listaSemAnexos, false)
+  })
 })
 
 describe('proximoNumeroRelatorioSequencial', () => {

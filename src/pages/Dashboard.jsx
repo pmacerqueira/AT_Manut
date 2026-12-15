@@ -41,10 +41,10 @@ import './Dashboard.css'
 import { pt } from 'date-fns/locale'
 
 export default function Dashboard() {
-  const { maquinas, manutencoes, clientes, reparacoes, getSubcategoria, getRelatorioByManutencao, getChecklistBySubcategoria, syncPending: syncPendingBruto, isSyncing, processSync, isOnline } = useData()
+  const { maquinas, manutencoes, clientes, reparacoes, getSubcategoria, getRelatorioByManutencao, getChecklistBySubcategoria, syncPending: syncPendingBruto, isSyncing, processSync, isOnline, loading } = useData()
   // Bloco «por enviar» só aparece com itens realmente retidos (não durante o envio normal de uma gravação)
   const syncPending = usePendentesEstaveis(syncPendingBruto, isOnline)
-  const contentReady = useDeferredReady(manutencoes.length >= 0)
+  const contentReady = useDeferredReady(!loading || manutencoes.length > 0 || clientes.length > 0 || maquinas.length > 0)
   const { user } = useAuth()
   const isAdmin = user?.role === 'admin'
   const getMaquina = (id) => maquinas.find(m => m.id === id)

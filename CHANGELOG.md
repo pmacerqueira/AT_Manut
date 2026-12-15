@@ -9,6 +9,20 @@ Política de continuidade:
 
 ---
 
+## [1.17.39] — 2026-12-15 — O painel volta a mostrar a agenda sem esperar pelas fotografias
+
+### Correcções
+- **Painel:** ao abrir, os contadores e o calendário passam a usar clientes, equipamentos e manutenções primeiro. As fotografias dos relatórios (cerca de 23 MB) deixam de bloquear esse carregamento.
+- **Sincronizar agenda:** recalcula a agenda com esses dados e termina, em vez de ficar à espera do pacote das fotografias.
+- **Ligação lenta ou resposta cortada:** se o servidor não responder a tempo, ou devolver uma página que não é dados, a aplicação mostra a última cópia guardada no computador em vez de deixar tudo a zero.
+- **Relatórios:** a lista pede um resumo sem fotografias nem assinaturas. Ao abrir um relatório, a aplicação vai buscar esse registo completo.
+
+### Notas
+- Em produção, a 15 de dezembro de 2026, a API ainda é a anterior à revisão de segurança de 9 de dezembro. O painel e a API estão alinhados nessa versão. A falha não foi uma sessão recusada: os pedidos da agenda expiravam ou chegavam incompletos porque iam todos juntos com as fotografias.
+- Publicar a aplicação e a API no mesmo passo. Não substituir só o `data.php` desta versão por cima da API que está hoje no servidor: esta versão já inclui a confirmação da conta em cada pedido.
+
+---
+
 ## [1.17.38] — 2026-11-07 — Ponto de elevador fora das checklists de compressor
 
 ### Correcções

@@ -108,6 +108,7 @@ export default function ExecutarManutencaoModal({ isOpen, onClose, manutencao, m
     addRelatorio,
     updateRelatorio,
     getRelatorioByManutencao,
+    garantirRelatorioCompleto,
     prepararManutencoesPeriodicas,
     confirmarManutencoesPeriodicas,
     recalcularPeriodicasAposExecucao,
@@ -212,6 +213,7 @@ export default function ExecutarManutencaoModal({ isOpen, onClose, manutencao, m
   const chapaVerifRef = useRef(null)
   /** Evita repetir bootstrap do formulário para o mesmo `manutencaoAtual.id`. */
   const bootstrappedIdRef = useRef(null)
+  const hidrateFalhouRef = useRef(null)
   /** Re-bootstrap quando o relatório (checklist gravada) aparece ou muda no estado. */
   const bootstrapRelSigRef = useRef('')
   const modalRef = useRef(null)
@@ -410,6 +412,17 @@ export default function ExecutarManutencaoModal({ isOpen, onClose, manutencao, m
     if (execUiPhase !== 'form' || !manutencaoAtual || !maq) return
     const mid = normEntityId(manutencaoAtual.id)
     const existingRelPeek = getRelatorioByManutencao(manutencaoAtual.id)
+    if (existingRelPeek?.listaSemAnexos && hidrateFalhouRef.current !== existingRelPeek.id) {
+      const idRel = existingRelPeek.id
+      if (bootstrapRelSigRef.current === `hydrate:${idRel}`) return
+      bootstrapRelSigRef.current = `hydrate:${idRel}`
+      garantirRelatorioCompleto(existingRelPeek).then((full) => {
+        if (!full) hidrateFalhouRef.current = idRel
+        if (bootstrapRelSigRef.current === `hydrate:${idRel}`) bootstrapRelSigRef.current = ''
+        setBootstrapTick(t => t + 1)
+      })
+      return
+    }
     const chkRawPeek = existingRelPeek?.checklistRespostas
     const chkKey = typeof chkRawPeek === 'string' ? chkRawPeek : JSON.stringify(chkRawPeek ?? {})
     const bootstrapSig = `${mid}|${existingRelPeek?.id ?? 'norel'}|${chkKey}`
@@ -627,7 +640,7 @@ export default function ExecutarManutencaoModal({ isOpen, onClose, manutencao, m
         img.src = assinaturaImgSrc
       }
     })
-  }, [isOpen, execUiPhase, manutencaoAtual?.id, maq?.id, adminEdit, quickEdit, isCorrectionMode, manutencoes, getChecklistBySubcategoria, getRelatorioByManutencao, getPecasPlanoByMaquina, todosRelatorios, fallbackUltimaManutDataKaeser, temManutencaoConcluidaNaMaq, cli?.assinaturaContacto, bootstrapTick, W.total])
+  }, [isOpen, execUiPhase, manutencaoAtual?.id, maq?.id, adminEdit, quickEdit, isCorrectionMode, manutencoes, getChecklistBySubcategoria, getRelatorioByManutencao, garantirRelatorioCompleto, getPecasPlanoByMaquina, todosRelatorios, fallbackUltimaManutDataKaeser, temManutencaoConcluidaNaMaq, cli?.assinaturaContacto, bootstrapTick, W.total])
 
   /** Gravação automática do rascunho no dispositivo (debounce), só quando há alterações face ao bootstrap. */
   useEffect(() => {

@@ -215,7 +215,15 @@ function json_ok($data = null, int $code = 200): void {
     http_response_code($code);
     $out = ['ok' => true];
     if ($data !== null) $out['data'] = $data;
-    echo json_encode($out, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    $flags = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES;
+    if (defined('JSON_INVALID_UTF8_SUBSTITUTE')) {
+        $flags |= JSON_INVALID_UTF8_SUBSTITUTE;
+    }
+    $json = json_encode($out, $flags);
+    if ($json === false) {
+        json_error('Não foi possível preparar a resposta.', 500);
+    }
+    echo $json;
     exit;
 }
 

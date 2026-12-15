@@ -13,7 +13,7 @@
 
 import { logger } from '../utils/logger'
 import { SESSION } from '../config/storageKeys'
-import { API_TIMEOUT_MS, API_TIMEOUT_BULK_MS } from '../config/limits'
+import { API_TIMEOUT_MS, API_TIMEOUT_BULK_MS, API_TIMEOUT_RELATORIOS_MS } from '../config/limits'
 import { atmDataPhpUrl, atmNavelDocDownloadUrl, atmNavelDocUploadUrl } from '../config/apiBase'
 
 const API_URL = atmDataPhpUrl()
@@ -57,13 +57,14 @@ export function isTokenValid() {
 
 // ── Chamada base ──────────────────────────────────────────────────────────────
 
-async function call(resource, action, { id = null, data = null, ...extra } = {}) {
+async function call(resource, action, { id = null, data = null, timeoutMs = API_TIMEOUT_MS, ...extra } = {}) {
   const body = { _t: getToken(), r: resource, action, ...extra }
   if (id)   body.id   = id
   if (data) body.data = data
 
   const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), API_TIMEOUT_MS)
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
+  const limiteS = Math.round(timeoutMs / 1000)
 
   let resp
   try {
@@ -73,48 +74,55 @@ async function call(resource, action, { id = null, data = null, ...extra } = {})
       body:    JSON.stringify(body),
       signal:  controller.signal,
     })
+    // O prazo cobre também o descarregamento do corpo. Se o temporizador
+    // acabar quando só chegaram os cabeçalhos, um relatório grande ficava
+    // pendurado sem fim e o painel nunca recebia dados.
+    const json = await resp.json().catch(() => ({ ok: false, message: `HTTP ${resp.status}` }))
+    clearTimeout(timer)
+    if (!json.ok) {
+      return rejeitarResposta(resource, action, resp, json)
+    }
+    return json.data ?? null
   } catch (err) {
+    clearTimeout(timer)
     if (err.name === 'AbortError') {
-      const timeoutErr = new Error(`Timeout: API não respondeu em ${API_TIMEOUT_MS / 1000}s (${resource}/${action})`)
+      const timeoutErr = new Error(`Timeout: API não respondeu em ${limiteS}s (${resource}/${action})`)
       timeoutErr.status = 408
       logger.error('apiService', 'call', timeoutErr.message, {
         resource, action, status: 408, failureMode: 'timeout', endpoint: API_URL, method: 'POST', stack: timeoutErr.stack,
       })
       throw timeoutErr
     }
+    if (err.status) throw err
     logger.error('apiService', 'call', `Falha de rede ao contactar API (${resource}/${action})`, {
       resource, action, status: 0, failureMode: 'network', endpoint: API_URL, method: 'POST', msg: err?.message, stack: err?.stack,
     })
     throw err
-  } finally {
-    clearTimeout(timer)
   }
+}
 
-  const json = await resp.json().catch(() => ({ ok: false, message: `HTTP ${resp.status}` }))
-  if (!json.ok) {
-    const msg = json.message ?? 'Erro desconhecido'
-    const status = resp.status || 0
-    if (json.code === 'TECNICO_HORARIO_RESTRITO') {
-      try {
-        window.dispatchEvent(new CustomEvent('atm:tecnico-horario-restrito', { detail: { message: msg } }))
-      } catch { /* */ }
-    }
-    const failureMode = apiFailureMode(status, msg)
-    if (resp.status >= 500) {
-      logger.error('apiService', 'call', `API 5xx: ${msg}`, {
-        resource, action, status, failureMode, endpoint: API_URL, method: 'POST',
-      })
-    } else if (resp.status >= 400 && resp.status !== 401) {
-      logger.warn('apiService', 'call', `API ${resp.status}: ${msg}`, {
-        resource, action, status, failureMode, endpoint: API_URL, method: 'POST',
-      })
-    }
-    const err = new Error(msg)
-    err.status = resp.status
-    if (json.code) err.code = json.code
-    throw err
+function rejeitarResposta(resource, action, resp, json) {
+  const msg = json.message ?? 'Erro desconhecido'
+  const status = resp.status || 0
+  if (json.code === 'TECNICO_HORARIO_RESTRITO') {
+    try {
+      window.dispatchEvent(new CustomEvent('atm:tecnico-horario-restrito', { detail: { message: msg } }))
+    } catch { /* */ }
   }
-  return json.data ?? null
+  const failureMode = apiFailureMode(status, msg)
+  if (resp.status >= 500) {
+    logger.error('apiService', 'call', `API 5xx: ${msg}`, {
+      resource, action, status, failureMode, endpoint: API_URL, method: 'POST',
+    })
+  } else if (resp.status >= 400 && resp.status !== 401) {
+    logger.warn('apiService', 'call', `API ${resp.status}: ${msg}`, {
+      resource, action, status, failureMode, endpoint: API_URL, method: 'POST',
+    })
+  }
+  const err = new Error(msg)
+  err.status = resp.status
+  if (json.code) err.code = json.code
+  throw err
 }
 
 // ── Auth ──────────────────────────────────────────────────────────────────────
@@ -358,9 +366,18 @@ export async function apiDocumentosBibliotecaDownloadBlob(path, inline = true) {
   return resp.blob()
 }
 
-// ── Utilitário: fetch paralelo de todos os recursos ───────────────────────────
+function avisarListaOpcional(recurso, err) {
+  logger.warn('apiService', 'fetchDadosNucleo', `Falha ao listar ${recurso} (continuar com fallback)`, {
+    resource: recurso, action: 'list', status: err?.status || 0,
+    failureMode: apiFailureMode(err?.status || 0, err?.message), msg: err?.message, endpoint: API_URL,
+  })
+}
 
-export async function fetchTodosOsDados() {
+/**
+ * Clientes, equipamentos, agenda e reparações — sem os relatórios.
+ * Os relatórios trazem as fotografias (dezenas de MB) e não podem atrasar o painel.
+ */
+export async function fetchDadosNucleo() {
   const [
     clientes,
     categorias,
@@ -368,9 +385,7 @@ export async function fetchTodosOsDados() {
     checklistItems,
     maquinas,
     manutencoes,
-    relatorios,
     reparacoes,
-    relatoriosReparacao,
   ] = await Promise.all([
     apiClientes.list(),
     apiCategorias.list(),
@@ -378,41 +393,53 @@ export async function fetchTodosOsDados() {
     apiChecklistItems.list(),
     apiMaquinas.list(),
     apiManutencoes.list(),
-    apiRelatorios.list(),
     apiReparacoes.list(),
-    apiRelatoriosReparacao.list(),
   ])
-  // Recursos opcionais durante migração: se a tabela ainda não existir no backend,
-  // não bloqueia a app — usa lista vazia e mantém funcionamento actual.
   let marcas = []
   try {
     marcas = await apiMarcas.list()
   } catch (err) {
-    logger.warn('apiService', 'fetchTodosOsDados', 'Falha ao listar marcas (continuar com fallback)', {
-      resource: 'marcas', action: 'list', status: err?.status || 0,
-      failureMode: apiFailureMode(err?.status || 0, err?.message), msg: err?.message, endpoint: API_URL,
-    })
+    avisarListaOpcional('marcas', err)
     marcas = []
   }
   let tecnicos = []
   try {
     tecnicos = await apiTecnicos.list()
   } catch (err) {
-    logger.warn('apiService', 'fetchTodosOsDados', 'Falha ao listar tecnicos (continuar com fallback)', {
-      resource: 'tecnicos', action: 'list', status: err?.status || 0,
-      failureMode: apiFailureMode(err?.status || 0, err?.message), msg: err?.message, endpoint: API_URL,
-    })
+    avisarListaOpcional('tecnicos', err)
     tecnicos = []
   }
   let pecasPlano = []
   try {
     pecasPlano = await apiPecasPlano.list()
   } catch (err) {
-    logger.warn('apiService', 'fetchTodosOsDados', 'Falha ao listar pecasPlano (continuar com fallback)', {
-      resource: 'pecasPlano', action: 'list', status: err?.status || 0,
-      failureMode: apiFailureMode(err?.status || 0, err?.message), msg: err?.message, endpoint: API_URL,
-    })
+    avisarListaOpcional('pecasPlano', err)
     pecasPlano = []
   }
-  return { clientes, categorias, subcategorias, checklistItems, maquinas, marcas, tecnicos, pecasPlano, manutencoes, relatorios, reparacoes, relatoriosReparacao }
+  return {
+    clientes, categorias, subcategorias, checklistItems, maquinas, marcas, tecnicos, pecasPlano, manutencoes, reparacoes,
+  }
+}
+
+/** Lista de relatórios sem fotografias nem assinaturas. O registo completo pede-se ao abrir. */
+export async function fetchRelatoriosResumo() {
+  const pedido = { vista: 'resumo', timeoutMs: API_TIMEOUT_RELATORIOS_MS }
+  const [relatorios, relatoriosReparacao] = await Promise.all([
+    apiRelatorios.list(pedido),
+    apiRelatoriosReparacao.list(pedido),
+  ])
+  return { relatorios, relatoriosReparacao }
+}
+
+export async function fetchTodosOsDados() {
+  const nucleo = await fetchDadosNucleo()
+  try {
+    const rels = await fetchRelatoriosResumo()
+    return { ...nucleo, ...rels }
+  } catch (err) {
+    logger.warn('apiService', 'fetchTodosOsDados', 'Relatórios não carregados; o resto da agenda mantém-se', {
+      status: err?.status || 0, msg: err?.message,
+    })
+    return { ...nucleo, relatorios: null, relatoriosReparacao: null, relatoriosIndisponiveis: true }
+  }
 }
