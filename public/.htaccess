@@ -29,6 +29,11 @@
   RewriteEngine On
   RewriteBase /manut/
 
+  # O site principal desliga a barra automática das pastas. O endereço /manut
+  # (sem barra), o do painel depois de entrar, respondia 403 com a página de
+  # www.navel.pt. Este pedido é a própria pasta: entregar o painel.
+  RewriteRule ^$ index.html [L]
+
   # Não redirecionar ficheiros e pastas existentes
   RewriteCond %{REQUEST_FILENAME} !-f
   RewriteCond %{REQUEST_FILENAME} !-d

@@ -9,6 +9,13 @@ Política de continuidade:
 
 ---
 
+## [1.17.44] — 2026-12-15 — F5 fica no painel
+
+### Correcções
+- **Recarregar o painel:** F5 em `/manut` deixava de abrir o site institucional. O endereço sem barra passa a entregar o painel.
+
+---
+
 ## [1.17.43] — 2026-12-15 — Uma lista que falhou não apaga a cópia local
 
 ### Correcções
