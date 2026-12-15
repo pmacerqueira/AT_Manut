@@ -23,6 +23,7 @@
  *   }
  */
 
+import { API_TIMEOUT_BULK_MS, API_TIMEOUT_MS } from '../config/limits.js'
 import { STORAGE } from '../config/storageKeys.js'
 import { isRetryablePersistError } from '../domain/persistDomain.js'
 import { createKvStore } from './idbKv.js'
@@ -177,8 +178,69 @@ export function enqueue({ resource, action, id = null, data = null }) {
   return { ok: true, queueId: item.queueId }
 }
 
-/** Um envio marcado há mais tempo do que isto foi interrompido: volta a tentar. */
-const SENDING_STALE_MS = 20_000
+/**
+ * Uma marca `sending` mais antiga do que isto foi interrompida: volta a tentar.
+ * O prazo é o tempo máximo do pedido, mais uma margem. Abaixo disso a gravação
+ * ainda pode estar no ar — em especial `replace_maquina`, que espera a escrita
+ * (45 s) e a releitura da lista (outros 45 s) com a marca ligada.
+ */
+function sendingStaleMs(item) {
+  if (item?.resource === 'pecasPlano' && item?.action === 'replace_maquina') {
+    return API_TIMEOUT_BULK_MS * 2 + 15_000
+  }
+  if (item?.resource === 'pecasPlano' && (item?.action === 'create' || item?.action === 'update')) {
+    return API_TIMEOUT_MS * 2 + 15_000
+  }
+  return API_TIMEOUT_MS + 15_000
+}
+
+function textoId(value) {
+  if (value == null || value === '') return null
+  return String(value)
+}
+
+function idsDoRegisto(item) {
+  const ids = new Set()
+  const add = (value) => {
+    const id = textoId(value)
+    if (id) ids.add(id)
+  }
+  add(item?.id)
+  const data = item?.data
+  if (Array.isArray(data)) {
+    for (const row of data) add(row?.id)
+  } else if (data && typeof data === 'object') {
+    add(data.id)
+  }
+  return ids
+}
+
+function maquinaDoPlano(item) {
+  const data = item?.data
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return null
+  return textoId(data.maquinaId)
+}
+
+/** A gravação seguinte não pode chegar ao servidor antes da anterior do mesmo registo. */
+function mesmaEscrita(anterior, seguinte) {
+  if (!anterior || !seguinte || anterior.resource !== seguinte.resource) return false
+  if (anterior.action === 'replace_maquina' || seguinte.action === 'replace_maquina') {
+    const a = maquinaDoPlano(anterior)
+    const b = maquinaDoPlano(seguinte)
+    if (a && b) return a === b
+    return true
+  }
+  const a = idsDoRegisto(anterior)
+  const b = idsDoRegisto(seguinte)
+  if (a.size === 0 || b.size === 0) return true
+  for (const id of b) if (a.has(id)) return true
+  return false
+}
+
+function envioAindaNoAr(item, agora = Date.now()) {
+  if (!item?.sending) return false
+  return agora - (item.sendingSince || 0) < sendingStaleMs(item)
+}
 
 /** Marca um item como envio em curso para a fila automática não o repetir. */
 export function setItemSending(queueId, sending, sendingSince = Date.now()) {
@@ -195,7 +257,9 @@ export function removeItem(queueId) {
 }
 
 /**
- * Processa todos os itens da fila em ordem.
+ * Processa a fila. Operações de registos diferentes podem avançar enquanto
+ * uma gravação está no ar. Uma gravação do mesmo registo espera pela anterior,
+ * para não a ultrapassar nem a repetir.
  *
  * @param {Function} callFn — async (resource, action, { id, data }) => any
  * @returns {{ processed: number, failed: number }}
@@ -207,13 +271,17 @@ export async function processQueue(callFn) {
 
   let processed = 0
   let failed    = 0
+  const aEsperar = []
 
   for (const item of q) {
     const fresh = load().find(i => i.queueId === item.queueId)
     if (!fresh) continue
-    // Outro envio desta mesma operação ainda está no ar: passa à seguinte.
-    // Se a marca ficou presa (o pedido morreu sem resposta), retoma.
-    if (fresh.sending && Date.now() - (fresh.sendingSince || 0) < SENDING_STALE_MS) continue
+    // Envio desta operação, ou de uma anterior do mesmo registo, ainda no ar.
+    // Uma marca presa (o pedido morreu sem resposta) deixa de contar e volta a ser tentada.
+    if (aEsperar.some(prev => mesmaEscrita(prev, fresh)) || envioAindaNoAr(fresh)) {
+      aEsperar.push(fresh)
+      continue
+    }
     setItemSending(item.queueId, true)
     try {
       await callFn(item.resource, item.action, { id: item.id, data: item.data })

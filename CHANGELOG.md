@@ -9,6 +9,15 @@ Política de continuidade:
 
 ---
 
+## [1.17.41] — 2026-12-15 — A gravação pendente já não se atropela a si própria
+
+### Correcções
+- **Fila por enviar:** uma gravação que ainda está a caminho do servidor deixa passar operações de outros registos, mas a gravação seguinte do mesmo registo espera. Deixa de chegar primeiro e de ser descartada ou substituída.
+- **Plano de peças:** substituir as peças de um equipamento pode demorar a escrita e a releitura (cerca de 90 segundos). Esse envio deixa de ser tratado como interrompido aos 20 segundos e de ser repetido enquanto o primeiro ainda corre.
+- **Recarregar depois de sincronizar:** se dois carregamentos se cruzam, o que começou primeiro já não volta a pintar o ecrã com a fotografia antiga dos dados.
+
+---
+
 ## [1.17.40] — 2026-12-15 — A gravação que fica no telemóvel volta a ser enviada
 
 ### Correcções

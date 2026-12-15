@@ -113,6 +113,10 @@ export function DataProvider({ children }) {
   /** Pontos eliminados nesta sessão: uma lista antiga do servidor não os volta a mostrar. */
   const checklistTombstonesRef = useRef(new Set())
   const fetchTodosRef = useRef(null)
+  /** Um recarregamento que começou depois invalida a resposta de um que ainda está no ar. */
+  const fetchGenRef = useRef(0)
+  /** Escritas da cópia local em série: a mais antiga não fica por cima da mais recente. */
+  const cacheWriteRef = useRef(Promise.resolve())
   const taxonomyRetryTimerRef = useRef(null)
   const taxonomyRetryCountRef = useRef(0)
 
@@ -170,6 +174,8 @@ export function DataProvider({ children }) {
     }
     const { isTokenValid, fetchDadosNucleo, fetchRelatoriosResumo } = await import('../services/apiService')
     if (!isTokenValid()) { setLoading(false); return }
+    const geracao = ++fetchGenRef.current
+    const aindaActual = () => geracao === fetchGenRef.current
     const estadoEscritaNoInicio = lerEstadoEscrita()
 
     const aplicarPacote = (d, { taxonomia = true, relatorios = true } = {}) => {
@@ -204,6 +210,7 @@ export function DataProvider({ children }) {
     if (manutencoesRef.current.length === 0 && clientesRef.current.length === 0) {
       try {
         const cache = await loadCache()
+        if (!aindaActual()) return
         if (cache?.data) {
           aplicarPacote(cache.data)
           setLoading(false)
@@ -216,6 +223,7 @@ export function DataProvider({ children }) {
 
     try {
       const d = await fetchDadosNucleo()
+      if (!aindaActual()) return
       const ignorarTaxonomia = leituraEstaObsoleta(estadoEscritaNoInicio)
       if (!ignorarTaxonomia) {
         taxonomyRetryCountRef.current = 0
@@ -231,6 +239,7 @@ export function DataProvider({ children }) {
       let rels = null
       try {
         rels = await fetchRelatoriosResumo()
+        if (!aindaActual()) return
         if (Array.isArray(rels.relatorios)) {
           setRelatorios(prev => mergeRelatoriosMantendoEnvio(prev, rels.relatorios))
         }
@@ -238,20 +247,30 @@ export function DataProvider({ children }) {
           setRelatoriosReparacao(prev => mergeRelatoriosMantendoEnvio(prev, rels.relatoriosReparacao))
         }
       } catch (relErr) {
+        if (!aindaActual()) return
         logger.warn('DataContext', 'fetchTodos', relErr.message || 'Relatórios adiados', {
           status: relErr.status || 0,
         })
       }
 
+      if (!aindaActual()) return
       const checklistServidor = prepararChecklistDoServidor(d.checklistItems)
-      await saveCache({
+      const pacote = {
         ...d,
         relatorios: rels?.relatorios ?? relatoriosRef.current,
         relatoriosReparacao: rels?.relatoriosReparacao ?? relatoriosReparacaoRef.current,
         categorias: ignorarTaxonomia ? categoriasRef.current : (d.categorias ?? []),
         subcategorias: ignorarTaxonomia ? subcategoriasRef.current : (d.subcategorias ?? []),
         checklistItems: ignorarTaxonomia ? checklistItemsRef.current : checklistServidor,
-      })
+      }
+      cacheWriteRef.current = cacheWriteRef.current
+        .catch(() => {})
+        .then(async () => {
+          if (!aindaActual()) return
+          await saveCache(pacote)
+        })
+      await cacheWriteRef.current
+      if (!aindaActual()) return
       logger.info('DataContext', 'fetchTodos', 'Dados carregados com sucesso', {
         clientes: (d.clientes ?? []).length,
         maquinas: (d.maquinas ?? []).length,
@@ -259,12 +278,14 @@ export function DataProvider({ children }) {
         taxonomiaMantida: ignorarTaxonomia,
       })
     } catch (err) {
+      if (!aindaActual()) return
       const ignorarTaxonomia = leituraEstaObsoleta(estadoEscritaNoInicio)
       if (podeUsarCache(err)) {
         if (ignorarTaxonomia) {
           logger.info('DataContext', 'fetchTodos', 'Cache offline ignorado: a checklist foi alterada durante o carregamento')
         } else if (manutencoesRef.current.length === 0 && clientesRef.current.length === 0) {
           const cache = await loadCache()
+          if (!aindaActual()) return
           if (cache?.data) {
             aplicarPacote(cache.data)
             logger.info('DataContext', 'fetchTodos', 'Dados carregados do cache local (offline)', {
@@ -282,7 +303,7 @@ export function DataProvider({ children }) {
         logger.error('DataContext', 'fetchTodos', err.message || 'Falha ao carregar dados', { stack: err.stack?.slice(0, 400) })
       }
     } finally {
-      setLoading(false)
+      if (aindaActual()) setLoading(false)
     }
   }, [agendarRecargaTaxonomia, leituraEstaObsoleta, lerEstadoEscrita, prepararChecklistDoServidor])
 
@@ -323,7 +344,14 @@ export function DataProvider({ children }) {
     setIsSyncing(true)
     let result = { processed: 0, failed: 0 }
     try {
-      result = await processQueue((resource, action, opts) => apiCall(resource, action, opts))
+      result = await processQueue((resource, action, opts) => apiCall(resource, action, {
+        ...opts,
+        // A repetição de um plano tem o mesmo prazo da gravação original (45 s),
+        // não o prazo curto dos outros pedidos.
+        ...(resource === 'pecasPlano' && action === 'replace_maquina'
+          ? { timeoutMs: API_TIMEOUT_BULK_MS }
+          : {}),
+      }))
       setSyncPending(queueSize())
       if (result.processed > 0) {
         setIsOnline(true)
@@ -344,6 +372,8 @@ export function DataProvider({ children }) {
       setIsSyncing(false)
     }
     if (result.processed > 0) {
+      // Não esperar pelo recarregamento, para a fila poder continuar.
+      // Se outro envio terminar entretanto, a resposta mais antiga é ignorada.
       fetchTodos().catch(err => {
         logger.error('DataContext', 'processSync', err?.message || 'Falha ao recarregar após sincronizar', {
           stack: err?.stack?.slice(0, 300),
