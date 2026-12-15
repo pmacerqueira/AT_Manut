@@ -9,6 +9,13 @@ Política de continuidade:
 
 ---
 
+## [1.17.45] — 2026-12-15 — F5 vai mesmo para /manut/
+
+### Correcções
+- **Recarregar o painel:** o pedido `/manut` sem barra deixa de depender de uma regra que o servidor pode saltar. Passa a redireccionar sempre para `/manut/`.
+
+---
+
 ## [1.17.44] — 2026-12-15 — F5 fica no painel
 
 ### Correcções

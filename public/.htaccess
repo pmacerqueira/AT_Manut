@@ -23,16 +23,20 @@
   </FilesMatch>
 </IfModule>
 
+# O site principal desliga a barra das pastas. Sem isto, /manut (sem barra)
+# nem entra no rewrite e o F5 mostra a página institucional.
+DirectorySlash On
+
 # ── SPA Routing ──────────────────────────────────────────────────────────────
 # Redireciona rotas React Router para index.html (evita 404 no refresh).
 <IfModule mod_rewrite.c>
   RewriteEngine On
   RewriteBase /manut/
 
-  # O site principal desliga a barra automática das pastas. O endereço /manut
-  # (sem barra), o do painel depois de entrar, respondia 403 com a página de
-  # www.navel.pt. Este pedido é a própria pasta: entregar o painel.
-  RewriteRule ^$ index.html [L]
+  # Se o pedido sem barra chegar a esta pasta, ir para /manut/.
+  # /manut/ já tem barra e não casa nesta condição.
+  RewriteCond %{THE_REQUEST} \s/+manut[\s?] [NC]
+  RewriteRule ^ /manut/ [R=301,L]
 
   # Não redirecionar ficheiros e pastas existentes
   RewriteCond %{REQUEST_FILENAME} !-f
