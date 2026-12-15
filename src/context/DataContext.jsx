@@ -27,6 +27,7 @@ import { createReparacoesHandlers } from './slices/reparacoesSlice'
 import { APP_VERSION } from '../config/version'
 import { logger } from '../utils/logger'
 import { saveCache, loadCache } from '../services/localCache'
+import { createCacheWriteQueue } from '../domain/cacheWriteQueue'
 import { enqueue, initQueue, processQueue, queueSize, removeItem, setItemSending } from '../services/syncQueue'
 import { purgeExpiredExecDrafts } from '../services/execDraft'
 import { API_TIMEOUT_BULK_MS } from '../config/limits'
@@ -113,10 +114,9 @@ export function DataProvider({ children }) {
   /** Pontos eliminados nesta sessão: uma lista antiga do servidor não os volta a mostrar. */
   const checklistTombstonesRef = useRef(new Set())
   const fetchTodosRef = useRef(null)
-  /** Um recarregamento que começou depois invalida a resposta de um que ainda está no ar. */
-  const fetchGenRef = useRef(0)
-  /** Escritas da cópia local em série: a mais antiga não fica por cima da mais recente. */
-  const cacheWriteRef = useRef(Promise.resolve())
+  /** Fila da cópia local: o ecrã segue o recarregamento mais recente; a cópia não perde uma resposta que já chegou. */
+  const cacheQueueRef = useRef(null)
+  if (cacheQueueRef.current == null) cacheQueueRef.current = createCacheWriteQueue()
   const taxonomyRetryTimerRef = useRef(null)
   const taxonomyRetryCountRef = useRef(0)
 
@@ -174,8 +174,8 @@ export function DataProvider({ children }) {
     }
     const { isTokenValid, fetchDadosNucleo, fetchRelatoriosResumo } = await import('../services/apiService')
     if (!isTokenValid()) { setLoading(false); return }
-    const geracao = ++fetchGenRef.current
-    const aindaActual = () => geracao === fetchGenRef.current
+    const leitura = cacheQueueRef.current.beginFetch()
+    const aindaActual = leitura.isCurrent
     const estadoEscritaNoInicio = lerEstadoEscrita()
 
     const aplicarPacote = (d, { taxonomia = true, relatorios = true } = {}) => {
@@ -223,37 +223,41 @@ export function DataProvider({ children }) {
 
     try {
       const d = await fetchDadosNucleo()
-      if (!aindaActual()) return
       const ignorarTaxonomia = leituraEstaObsoleta(estadoEscritaNoInicio)
-      if (!ignorarTaxonomia) {
-        taxonomyRetryCountRef.current = 0
-      } else {
-        logger.info('DataContext', 'fetchTodos', 'Checklist não reposta: houve uma gravação durante o carregamento')
-        agendarRecargaTaxonomia()
+      if (aindaActual()) {
+        if (!ignorarTaxonomia) {
+          taxonomyRetryCountRef.current = 0
+        } else {
+          logger.info('DataContext', 'fetchTodos', 'Checklist não reposta: houve uma gravação durante o carregamento')
+          agendarRecargaTaxonomia()
+        }
+        aplicarPacote(d, { taxonomia: !ignorarTaxonomia, relatorios: false })
+        setLoading(false)
+        setIsOnline(true)
+        lastBulkFetchOkAtRef.current = Date.now()
       }
-      aplicarPacote(d, { taxonomia: !ignorarTaxonomia, relatorios: false })
-      setLoading(false)
-      setIsOnline(true)
-      lastBulkFetchOkAtRef.current = Date.now()
 
       let rels = null
-      try {
-        rels = await fetchRelatoriosResumo()
-        if (!aindaActual()) return
-        if (Array.isArray(rels.relatorios)) {
-          setRelatorios(prev => mergeRelatoriosMantendoEnvio(prev, rels.relatorios))
+      if (aindaActual()) {
+        try {
+          rels = await fetchRelatoriosResumo()
+          if (aindaActual()) {
+            if (Array.isArray(rels?.relatorios)) {
+              setRelatorios(prev => mergeRelatoriosMantendoEnvio(prev, rels.relatorios))
+            }
+            if (Array.isArray(rels?.relatoriosReparacao)) {
+              setRelatoriosReparacao(prev => mergeRelatoriosMantendoEnvio(prev, rels.relatoriosReparacao))
+            }
+          }
+        } catch (relErr) {
+          if (aindaActual()) {
+            logger.warn('DataContext', 'fetchTodos', relErr.message || 'Relatórios adiados', {
+              status: relErr.status || 0,
+            })
+          }
         }
-        if (Array.isArray(rels.relatoriosReparacao)) {
-          setRelatoriosReparacao(prev => mergeRelatoriosMantendoEnvio(prev, rels.relatoriosReparacao))
-        }
-      } catch (relErr) {
-        if (!aindaActual()) return
-        logger.warn('DataContext', 'fetchTodos', relErr.message || 'Relatórios adiados', {
-          status: relErr.status || 0,
-        })
       }
 
-      if (!aindaActual()) return
       const checklistServidor = prepararChecklistDoServidor(d.checklistItems)
       const pacote = {
         ...d,
@@ -263,13 +267,9 @@ export function DataProvider({ children }) {
         subcategorias: ignorarTaxonomia ? subcategoriasRef.current : (d.subcategorias ?? []),
         checklistItems: ignorarTaxonomia ? checklistItemsRef.current : checklistServidor,
       }
-      cacheWriteRef.current = cacheWriteRef.current
-        .catch(() => {})
-        .then(async () => {
-          if (!aindaActual()) return
-          await saveCache(pacote)
-        })
-      await cacheWriteRef.current
+      // Um recarregamento seguinte que falhe não apaga esta resposta.
+      // Uma gravação local mais recente também não é substituída por ela.
+      await cacheQueueRef.current.saveFromFetch(pacote, leitura.ticket, saveCache)
       if (!aindaActual()) return
       logger.info('DataContext', 'fetchTodos', 'Dados carregados com sucesso', {
         clientes: (d.clientes ?? []).length,
@@ -522,6 +522,11 @@ export function DataProvider({ children }) {
     [],
   )
 
+  const gravarCacheLocal = useCallback(
+    (pacote) => cacheQueueRef.current.saveLocal(pacote, saveCache),
+    [],
+  )
+
   const { addCliente, updateCliente, removeCliente, clearAllClientesAndRelated } = useMemo(
     () => createClientesHandlers({
       getClientes: () => clientesRef.current,
@@ -542,8 +547,9 @@ export function DataProvider({ children }) {
       getChecklistItems: () => checklistItemsRef.current,
       persist,
       logger,
+      gravarCacheLocal,
     }),
-    [persist],
+    [persist, gravarCacheLocal],
   )
 
   const {
@@ -711,8 +717,9 @@ export function DataProvider({ children }) {
       getCategorias: () => categoriasRef.current,
       getSubcategorias: () => subcategoriasRef.current,
       getChecklistItems: () => checklistItemsRef.current,
+      gravarCacheLocal,
     }),
-    [persist, scheduleSyncProximaParaMaquinas, updateMaquina, fetchTodos, lerEstadoEscrita, leituraEstaObsoleta, prepararChecklistDoServidor],
+    [persist, scheduleSyncProximaParaMaquinas, updateMaquina, fetchTodos, lerEstadoEscrita, leituraEstaObsoleta, prepararChecklistDoServidor, gravarCacheLocal],
   )
 
   // ── Reparações + relatórios (slice: reparacoesSlice.js) ─────────────────

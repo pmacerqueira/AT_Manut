@@ -9,6 +9,14 @@ Política de continuidade:
 
 ---
 
+## [1.17.42] — 2026-12-15 — A cópia neste telemóvel não perde a última resposta boa
+
+### Correcções
+- **Cópia local:** um recarregamento que já chegou ao servidor fica guardado neste telemóvel, mesmo que o recarregamento seguinte comece e falhe antes de gravar.
+- **Sincronizar agenda e apagar clientes:** essas gravações entram na mesma fila. Um recarregamento que tinha começado antes deixa de escrever por cima delas.
+
+---
+
 ## [1.17.41] — 2026-12-15 — A gravação pendente já não se atropela a si própria
 
 ### Correcções

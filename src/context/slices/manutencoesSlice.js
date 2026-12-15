@@ -21,7 +21,6 @@ import { minDataManutencaoAberta } from '../../utils/proximaManutAgenda'
 import { normEntityId } from '../../utils/frotaReportHelpers'
 import { getHojeAzores } from '../../utils/datasAzores'
 import { mergeMarcasPreferIncoming } from '../../domain/marcasDomain'
-import { saveCache } from '../../services/localCache'
 
 export function createManutencoesHandlers(deps) {
   const {
@@ -54,6 +53,7 @@ export function createManutencoesHandlers(deps) {
     getCategorias,
     getSubcategorias,
     getChecklistItems,
+    gravarCacheLocal,
   } = deps
 
   const addManutencao = (m) => {
@@ -400,7 +400,7 @@ export function createManutencoesHandlers(deps) {
       const checklistParaCache = ignorarTaxonomia
         ? (getChecklistItems?.() ?? d.checklistItems)
         : (prepararChecklistDoServidor ? prepararChecklistDoServidor(d.checklistItems) : d.checklistItems)
-      await saveCache({
+      await gravarCacheLocal({
         ...d,
         manutencoes: acc,
         maquinas: maquinasMerged,
