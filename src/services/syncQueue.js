@@ -177,11 +177,16 @@ export function enqueue({ resource, action, id = null, data = null }) {
   return { ok: true, queueId: item.queueId }
 }
 
+/** Um envio marcado há mais tempo do que isto foi interrompido: volta a tentar. */
+const SENDING_STALE_MS = 20_000
+
 /** Marca um item como envio em curso para a fila automática não o repetir. */
-export function setItemSending(queueId, sending) {
+export function setItemSending(queueId, sending, sendingSince = Date.now()) {
   if (!queueId) return
   const q = load()
-  persist(q.map(i => (i.queueId === queueId ? { ...i, sending: !!sending } : i)))
+  persist(q.map(i => (i.queueId === queueId
+    ? { ...i, sending: !!sending, sendingSince: sending ? sendingSince : 0 }
+    : i)))
 }
 
 /** Remove um item da fila pelo seu queueId. */
@@ -206,7 +211,9 @@ export async function processQueue(callFn) {
   for (const item of q) {
     const fresh = load().find(i => i.queueId === item.queueId)
     if (!fresh) continue
-    if (fresh.sending) break
+    // Outro envio desta mesma operação ainda está no ar: passa à seguinte.
+    // Se a marca ficou presa (o pedido morreu sem resposta), retoma.
+    if (fresh.sending && Date.now() - (fresh.sendingSince || 0) < SENDING_STALE_MS) continue
     setItemSending(item.queueId, true)
     try {
       await callFn(item.resource, item.action, { id: item.id, data: item.data })

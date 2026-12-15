@@ -9,6 +9,14 @@ Política de continuidade:
 
 ---
 
+## [1.17.40] — 2026-12-15 — A gravação que fica no telemóvel volta a ser enviada
+
+### Correcções
+- **Sincronizar agenda:** as datas da próxima manutenção deixam de ser enviadas todas ao mesmo tempo. O alojamento recusava o excesso (HTTP 508) e uma ficha ficava só no telemóvel.
+- **Fila por enviar:** uma operação interrompida já não impede as seguintes, e o recarregamento dos dados já não bloqueia a tentativa seguinte. A faixa amarela «por enviar» consegue concluir.
+
+---
+
 ## [1.17.39] — 2026-12-15 — O painel volta a mostrar a agenda sem esperar pelas fotografias
 
 ### Correcções

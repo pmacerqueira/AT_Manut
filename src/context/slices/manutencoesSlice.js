@@ -355,16 +355,25 @@ export function createManutencoesHandlers(deps) {
 
       setManutencoes(acc)
 
-      const updates = []
+      const jobs = []
       for (const maq of maqs) {
         const proxima = minDataManutencaoAberta(maq.id, acc)
         const oldV = maq.proximaManut ?? null
         const newV = proxima ?? null
         if (String(oldV ?? '') !== String(newV ?? '')) {
-          updates.push(updateMaquina(maq.id, { proximaManut: proxima }))
+          jobs.push(() => updateMaquina(maq.id, { proximaManut: proxima }))
         }
       }
-      await Promise.all(updates)
+      // Duas de cada vez. Enviar as 30 em paralelo esgota o alojamento (HTTP 508)
+      // e a ficha que falha fica «por enviar» neste telemóvel.
+      const fila = jobs.slice()
+      const trabalhadores = Math.min(2, fila.length)
+      await Promise.all(Array.from({ length: trabalhadores }, async () => {
+        while (fila.length) {
+          const job = fila.shift()
+          await job()
+        }
+      }))
 
       const maquinasMerged = maqs.map(m => ({
         ...m,
@@ -406,7 +415,7 @@ export function createManutencoesHandlers(deps) {
         recalculadas,
         removidas: uniqueDeletes.length,
         criadas: rowsCreated.length,
-        proximaAtualizadas: updates.length,
+        proximaAtualizadas: jobs.length,
       })
 
       return {
@@ -414,7 +423,7 @@ export function createManutencoesHandlers(deps) {
         recalculadas,
         removidas: uniqueDeletes.length,
         criadas: rowsCreated.length,
-        proximaAtualizadas: updates.length,
+        proximaAtualizadas: jobs.length,
       }
     } finally {
       agendaCompletaBusyRef.current = false

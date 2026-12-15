@@ -321,12 +321,12 @@ export function DataProvider({ children }) {
     if (!isTokenValid()) return { processed: 0, failed: 0 }
     syncBusyRef.current = true
     setIsSyncing(true)
+    let result = { processed: 0, failed: 0 }
     try {
-      const result = await processQueue((resource, action, opts) => apiCall(resource, action, opts))
+      result = await processQueue((resource, action, opts) => apiCall(resource, action, opts))
       setSyncPending(queueSize())
       if (result.processed > 0) {
         setIsOnline(true)
-        await fetchTodos()
         logger.action('DataContext', 'processSync',
           `${result.processed} operação(ões) sincronizadas com o servidor`, result)
       }
@@ -334,14 +334,23 @@ export function DataProvider({ children }) {
         logger.warn('DataContext', 'processSync',
           `${result.failed} operação(ões) rejeitadas pelo servidor (removidas da fila)`, result)
       }
-      return result
     } catch (err) {
       logger.error('DataContext', 'processSync', err.message || 'Erro ao sincronizar', { stack: err.stack?.slice(0, 300) })
-      return { processed: 0, failed: 0 }
+      result = { processed: 0, failed: 0 }
     } finally {
+      // Largar o cadeado antes de recarregar. Se o recarregamento demorar,
+      // a operação que ficou na fila tem de poder seguir no intervalo seguinte.
       syncBusyRef.current = false
       setIsSyncing(false)
     }
+    if (result.processed > 0) {
+      fetchTodos().catch(err => {
+        logger.error('DataContext', 'processSync', err?.message || 'Falha ao recarregar após sincronizar', {
+          stack: err?.stack?.slice(0, 300),
+        })
+      })
+    }
+    return result
   }, [fetchTodos])
 
   useEffect(() => {

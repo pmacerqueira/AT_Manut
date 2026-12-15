@@ -13,7 +13,7 @@ globalThis.localStorage = {
 }
 
 const mod = await import('../../src/services/syncQueue.js')
-const { initQueue, enqueue, queueSize, queueItems, removeItem, processQueue, queueBackend, __resetQueueForTests } = mod
+const { initQueue, enqueue, queueSize, queueItems, removeItem, processQueue, setItemSending, queueBackend, __resetQueueForTests } = mod
 
 describe('syncQueue (fallback sem IndexedDB)', () => {
   beforeEach(() => {
@@ -61,6 +61,23 @@ describe('syncQueue (fallback sem IndexedDB)', () => {
     const invalido = Object.assign(new Error('Bad request'), { status: 400 })
     res = await processQueue(async () => { throw invalido })
     assert.deepEqual(res, { processed: 0, failed: 1 })
+    assert.equal(queueSize(), 0)
+  })
+
+  it('um envio em curso não bloqueia o resto; um envio abandonado volta a ser tentado', async () => {
+    await initQueue()
+    const a = enqueue({ resource: 'manutencoes', action: 'delete', id: 'mt-rav', data: {} })
+    enqueue({ resource: 'maquinas', action: 'update', id: 'maq-1', data: { proximaManut: '2026-12-20' } })
+    setItemSending(a.queueId, true)
+    const chamadas = []
+    let res = await processQueue(async (resource) => { chamadas.push(resource) })
+    assert.deepEqual(chamadas, ['maquinas'])
+    assert.deepEqual(res, { processed: 1, failed: 0 })
+    assert.equal(queueSize(), 1)
+
+    setItemSending(a.queueId, true, Date.now() - 60_000)
+    res = await processQueue(async (resource) => { chamadas.push(resource) })
+    assert.deepEqual(chamadas, ['maquinas', 'manutencoes'])
     assert.equal(queueSize(), 0)
   })
 
