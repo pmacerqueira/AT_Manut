@@ -168,35 +168,86 @@ export function DataProvider({ children }) {
         return
       }
     }
-    const { isTokenValid, fetchTodosOsDados } = await import('../services/apiService')
+    const { isTokenValid, fetchDadosNucleo, fetchRelatoriosResumo } = await import('../services/apiService')
     if (!isTokenValid()) { setLoading(false); return }
     const estadoEscritaNoInicio = lerEstadoEscrita()
-    try {
-      const d = await fetchTodosOsDados()
-      const ignorarTaxonomia = leituraEstaObsoleta(estadoEscritaNoInicio)
-      const checklistServidor = prepararChecklistDoServidor(d.checklistItems)
-      if (!ignorarTaxonomia) {
+
+    const aplicarPacote = (d, { taxonomia = true, relatorios = true } = {}) => {
+      if (taxonomia) {
+        const checklistServidor = prepararChecklistDoServidor(d.checklistItems)
         setCategorias(d.categorias ?? [])
         setSubcategorias(d.subcategorias ?? [])
         setChecklistItems(checklistServidor)
+      }
+      setClientes(d.clientes ?? [])
+      setMarcas(prev => mergeMarcasPreferIncoming(d.marcas ?? [], prev))
+      setMaquinas(d.maquinas ?? [])
+      setManutencoes(d.manutencoes ?? [])
+      setReparacoes(d.reparacoes ?? [])
+      setTecnicos(d.tecnicos ?? [])
+      setPecasPlano(Array.isArray(d.pecasPlano) ? d.pecasPlano : [])
+      if (relatorios && Array.isArray(d.relatorios)) {
+        setRelatorios(prev => mergeRelatoriosMantendoEnvio(prev, d.relatorios))
+      }
+      if (relatorios && Array.isArray(d.relatoriosReparacao)) {
+        setRelatoriosReparacao(prev => mergeRelatoriosMantendoEnvio(prev, d.relatoriosReparacao))
+      }
+    }
+
+    const podeUsarCache = (err) => {
+      const status = Number(err?.status || 0)
+      if (!status) return true
+      if (status === 408 || status === 429 || status >= 500) return true
+      return status === 200 && String(err?.message || '').startsWith('HTTP')
+    }
+
+    if (manutencoesRef.current.length === 0 && clientesRef.current.length === 0) {
+      try {
+        const cache = await loadCache()
+        if (cache?.data) {
+          aplicarPacote(cache.data)
+          setLoading(false)
+          logger.info('DataContext', 'fetchTodos', 'Cache local mostrado enquanto o servidor responde', {
+            cacheAge: Math.round((Date.now() - cache.ts) / 60000) + ' min',
+          })
+        }
+      } catch { /* o pedido ao servidor segue */ }
+    }
+
+    try {
+      const d = await fetchDadosNucleo()
+      const ignorarTaxonomia = leituraEstaObsoleta(estadoEscritaNoInicio)
+      if (!ignorarTaxonomia) {
         taxonomyRetryCountRef.current = 0
       } else {
         logger.info('DataContext', 'fetchTodos', 'Checklist não reposta: houve uma gravação durante o carregamento')
         agendarRecargaTaxonomia()
       }
-      setClientes(d.clientes           ?? [])
-      setMarcas(prev => mergeMarcasPreferIncoming(d.marcas ?? [], prev))
-      setMaquinas(d.maquinas           ?? [])
-      setManutencoes(d.manutencoes             ?? [])
-      setRelatorios(prev => mergeRelatoriosMantendoEnvio(prev, d.relatorios ?? []))
-      setReparacoes(d.reparacoes               ?? [])
-      setRelatoriosReparacao(d.relatoriosReparacao ?? [])
-      setTecnicos(d.tecnicos                 ?? [])
-      setPecasPlano(Array.isArray(d.pecasPlano) ? d.pecasPlano : [])
-      lastBulkFetchOkAtRef.current = Date.now()
+      aplicarPacote(d, { taxonomia: !ignorarTaxonomia, relatorios: false })
+      setLoading(false)
       setIsOnline(true)
+      lastBulkFetchOkAtRef.current = Date.now()
+
+      let rels = null
+      try {
+        rels = await fetchRelatoriosResumo()
+        if (Array.isArray(rels.relatorios)) {
+          setRelatorios(prev => mergeRelatoriosMantendoEnvio(prev, rels.relatorios))
+        }
+        if (Array.isArray(rels.relatoriosReparacao)) {
+          setRelatoriosReparacao(prev => mergeRelatoriosMantendoEnvio(prev, rels.relatoriosReparacao))
+        }
+      } catch (relErr) {
+        logger.warn('DataContext', 'fetchTodos', relErr.message || 'Relatórios adiados', {
+          status: relErr.status || 0,
+        })
+      }
+
+      const checklistServidor = prepararChecklistDoServidor(d.checklistItems)
       await saveCache({
         ...d,
+        relatorios: rels?.relatorios ?? relatoriosRef.current,
+        relatoriosReparacao: rels?.relatoriosReparacao ?? relatoriosReparacaoRef.current,
         categorias: ignorarTaxonomia ? categoriasRef.current : (d.categorias ?? []),
         subcategorias: ignorarTaxonomia ? subcategoriasRef.current : (d.subcategorias ?? []),
         checklistItems: ignorarTaxonomia ? checklistItemsRef.current : checklistServidor,
@@ -208,36 +259,24 @@ export function DataProvider({ children }) {
         taxonomiaMantida: ignorarTaxonomia,
       })
     } catch (err) {
-      const isNetErr = !err.status
       const ignorarTaxonomia = leituraEstaObsoleta(estadoEscritaNoInicio)
-      if (isNetErr) {
+      if (podeUsarCache(err)) {
         if (ignorarTaxonomia) {
           logger.info('DataContext', 'fetchTodos', 'Cache offline ignorado: a checklist foi alterada durante o carregamento')
-        } else {
-          // Sem ligação — tentar cache local
+        } else if (manutencoesRef.current.length === 0 && clientesRef.current.length === 0) {
           const cache = await loadCache()
           if (cache?.data) {
-            const d = cache.data
-            const checklistServidor = prepararChecklistDoServidor(d.checklistItems)
-            setClientes(d.clientes           ?? [])
-            setCategorias(d.categorias       ?? [])
-            setSubcategorias(d.subcategorias ?? [])
-            setChecklistItems(checklistServidor)
-            setMarcas(prev => mergeMarcasPreferIncoming(d.marcas ?? [], prev))
-            setMaquinas(d.maquinas           ?? [])
-            setManutencoes(d.manutencoes             ?? [])
-            setRelatorios(prev => mergeRelatoriosMantendoEnvio(prev, d.relatorios ?? []))
-            setReparacoes(d.reparacoes               ?? [])
-            setRelatoriosReparacao(d.relatoriosReparacao ?? [])
-            setTecnicos(d.tecnicos                 ?? [])
-            setPecasPlano(Array.isArray(d.pecasPlano) ? d.pecasPlano : [])
-            lastBulkFetchOkAtRef.current = Date.now()
+            aplicarPacote(cache.data)
             logger.info('DataContext', 'fetchTodos', 'Dados carregados do cache local (offline)', {
               cacheAge: Math.round((Date.now() - cache.ts) / 60000) + ' min',
             })
           } else {
-            logger.warn('DataContext', 'fetchTodos', 'Offline e sem cache local — sem dados disponíveis')
+            logger.warn('DataContext', 'fetchTodos', 'Sem resposta do servidor e sem cache local')
           }
+        } else {
+          logger.warn('DataContext', 'fetchTodos', err.message || 'Servidor indisponível; mantêm-se os dados já mostrados', {
+            status: err.status || 0,
+          })
         }
       } else {
         logger.error('DataContext', 'fetchTodos', err.message || 'Falha ao carregar dados', { stack: err.stack?.slice(0, 400) })
@@ -250,6 +289,30 @@ export function DataProvider({ children }) {
   fetchTodosRef.current = fetchTodos
 
   const refreshData = useCallback(() => fetchTodos({ source: 'manual', force: true }), [fetchTodos])
+
+  /** O carregamento geral traz o relatório sem fotos. Ao abrir, pede o registo completo. */
+  const garantirRelatorioCompleto = useCallback(async (rel, tipo = 'manutencao') => {
+    if (!rel?.id || !rel.listaSemAnexos) return rel ?? null
+    const { apiRelatorios, apiRelatoriosReparacao } = await import('../services/apiService')
+    try {
+      const full = tipo === 'reparacao'
+        ? await apiRelatoriosReparacao.get(rel.id)
+        : await apiRelatorios.get(rel.id)
+      if (!full?.id) return null
+      const completo = { ...full, listaSemAnexos: false }
+      if (tipo === 'reparacao') {
+        setRelatoriosReparacao(prev => prev.map(r => r.id === completo.id ? { ...r, ...completo } : r))
+      } else {
+        setRelatorios(prev => prev.map(r => r.id === completo.id ? { ...r, ...completo } : r))
+      }
+      return completo
+    } catch (err) {
+      logger.warn('DataContext', 'garantirRelatorioCompleto', err?.message || 'Não foi possível abrir o relatório completo', {
+        id: rel.id, status: err?.status || 0,
+      })
+      return null
+    }
+  }, [])
 
   // ── Processar fila de sync e actualizar dados quando volta online ─────────
   const processSync = useCallback(async () => {
@@ -583,6 +646,7 @@ export function DataProvider({ children }) {
       getManutencoes: () => manutencoesRef.current,
       getManutencoesRef: () => manutencoesRef.current,
       getRelatorios: () => relatoriosRef.current,
+      getRelatoriosReparacao: () => relatoriosReparacaoRef.current,
       setManutencoes,
       setRelatorios,
       setClientes,
@@ -592,7 +656,6 @@ export function DataProvider({ children }) {
       setMarcas,
       setMaquinas,
       setReparacoes,
-      setRelatoriosReparacao,
       setTecnicos,
       setPecasPlano,
       persist,
@@ -801,6 +864,7 @@ export function DataProvider({ children }) {
   const value = useMemo(() => ({
     loading,
     refreshData,
+    garantirRelatorioCompleto,
     sincronizarAgendaCompleta,
     isOnline,
     syncPending,
@@ -893,7 +957,7 @@ export function DataProvider({ children }) {
     prepararManutencoesPeriodicas, confirmarManutencoesPeriodicas, recalcularPeriodicasAposExecucao, sincronizarAgendaCompleta, sincronizarProximaManutComAgenda,
     addPecaPlano, replacePecasPlanoMaquina, updatePecaPlano, removePecaPlano, removePecasPlanoByMaquina, getPecasPlanoByMaquina,
     exportarDados, restaurarDados,
-    loading, refreshData,
+    loading, refreshData, garantirRelatorioCompleto,
     isOnline, syncPending, isSyncing, processSync,
   ])
 

@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { formatDataHoraAzores, formatDataAzores } from '../utils/datasAzores'
 import { safeHttpUrl } from '../utils/sanitize'
 import { ExternalLink } from 'lucide-react'
@@ -13,7 +14,10 @@ import { SUBCATEGORIAS_COM_CONTADOR_HORAS } from '../context/DataContext'
 import './RelatorioView.css'
 
 export default function RelatorioView({ relatorio, manutencao, maquina, cliente, checklistItems = [] }) {
-  const { getSubcategoria, getCategoria } = useData()
+  const { getSubcategoria, getCategoria, garantirRelatorioCompleto } = useData()
+  useEffect(() => {
+    if (relatorio?.listaSemAnexos && relatorio.id) garantirRelatorioCompleto(relatorio)
+  }, [relatorio?.id, relatorio?.listaSemAnexos, garantirRelatorioCompleto])
   if (!relatorio) return null
   const items = resolveChecklist(relatorio, checklistItems)
   const notasVisiveis = linhasNotasRelatorio(

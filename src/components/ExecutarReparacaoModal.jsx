@@ -37,6 +37,7 @@ export default function ExecutarReparacaoModal({ reparacao, onClose }) {
     addRelatorioReparacao,
     updateRelatorioReparacao,
     getRelatorioByReparacao,
+    garantirRelatorioCompleto,
     getChecklistBySubcategoria,
     getSubcategoria,
     getCategoria,
@@ -124,13 +125,22 @@ export default function ExecutarReparacaoModal({ reparacao, onClose }) {
   const fotoCameraRef = useRef(null)
   const chapaInputRef = useRef(null)
   const initRef = useRef(null)
+  const hidrateRepRef = useRef(null)
 
   // ── Carregar relatório existente (se já foi iniciado antes) ─────────────
 
   useEffect(() => {
     if (initRef.current === reparacao.id) return
-    initRef.current = reparacao.id
     const existente = getRelatorioByReparacao(reparacao.id)
+    if (existente?.listaSemAnexos && hidrateRepRef.current !== `fail:${existente.id}`) {
+      if (hidrateRepRef.current === existente.id) return
+      hidrateRepRef.current = existente.id
+      garantirRelatorioCompleto(existente, 'reparacao').then((full) => {
+        if (!full) hidrateRepRef.current = `fail:${existente.id}`
+      })
+      return
+    }
+    initRef.current = reparacao.id
     if (!existente) return
     setForm(p => ({
       ...p,
@@ -170,7 +180,7 @@ export default function ExecutarReparacaoModal({ reparacao, onClose }) {
         }
       } catch { /* manter padrão */ }
     }
-  }, [reparacao.id, getRelatorioByReparacao])
+  }, [reparacao.id, getRelatorioByReparacao, garantirRelatorioCompleto])
 
   // ── Assinatura canvas ────────────────────────────────────────────────────
 

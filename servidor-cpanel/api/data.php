@@ -1247,14 +1247,41 @@ switch ($action) {
 
     // ── LIST ─────────────────────────────────────────────────────────────────
     case 'list': {
+        // O painel pede «resumo» para não descarregar as fotografias de todos os relatórios
+        // (dezenas de MB). O registo completo continua em action=get.
+        $omitirAnexos = (($body['vista'] ?? '') === 'resumo')
+            && in_array($resource, ['relatorios', 'relatoriosReparacao'], true);
+        $colunasResumo = static function (array $cols, string $alias = ''): string {
+            if (!$omitirAnexos) return '';
+            $out = [];
+            foreach ($cols as $col) {
+                if ($col === 'fotos' || $col === 'assinatura_digital') continue;
+                if (!preg_match('/^[a-z0-9_]+$/', (string) $col)) continue;
+                $out[] = ($alias !== '' ? $alias . '.' : '') . '`' . $col . '`';
+            }
+            return $out ? implode(', ', $out) : (($alias !== '' ? $alias . '.' : '') . '`id`');
+        };
         if ($resource === 'relatorios') {
-            $stmt = $pdo->query(
-                "SELECT r.*, m.maquina_id AS manutencao_maquina_id FROM `relatorios` r " .
-                "LEFT JOIN `manutencoes` m ON m.id = r.manutencao_id ORDER BY $order"
-            );
+            if ($omitirAnexos) {
+                $select = $colunasResumo($allowed, 'r');
+                $stmt = $pdo->query(
+                    "SELECT $select, m.maquina_id AS manutencao_maquina_id FROM `relatorios` r " .
+                    "LEFT JOIN `manutencoes` m ON m.id = r.manutencao_id ORDER BY $order"
+                );
+            } else {
+                $stmt = $pdo->query(
+                    "SELECT r.*, m.maquina_id AS manutencao_maquina_id FROM `relatorios` r " .
+                    "LEFT JOIN `manutencoes` m ON m.id = r.manutencao_id ORDER BY $order"
+                );
+            }
             $rows = $stmt->fetchAll();
         } else {
-            $stmt = $pdo->query("SELECT * FROM `$table` ORDER BY $order");
+            if ($omitirAnexos) {
+                $select = $colunasResumo($allowed);
+                $stmt = $pdo->query("SELECT $select FROM `$table` ORDER BY $order");
+            } else {
+                $stmt = $pdo->query("SELECT * FROM `$table` ORDER BY $order");
+            }
             $rows = $stmt->fetchAll();
         }
 
@@ -1310,8 +1337,9 @@ switch ($action) {
             unset($rowFix);
         }
 
-        $out  = array_map(function($r) use ($json_cols, $resource, $cliente_nif_by_id) {
+        $out  = array_map(function($r) use ($json_cols, $resource, $cliente_nif_by_id, $omitirAnexos) {
             $j = row_to_js($r, $json_cols);
+            if ($omitirAnexos) $j['listaSemAnexos'] = true;
             if ($resource === 'maquinas') {
                 $j['periodicidadeManut'] = $j['periodicidade'] ?? $r['periodicidade'] ?? null;
                 $j['clienteNif'] = $j['clienteNif'] ?? $r['cliente_nif'] ?? null;

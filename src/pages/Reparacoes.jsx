@@ -1338,6 +1338,10 @@ export default function Reparacoes() {
 // ── Componente inline: vista resumida do relatório ─────────────────────────
 
 function RelatorioReparacaoView({ relatorio: rel, reparacao: rep, maquina: maq, cliente: cli }) {
+  const { garantirRelatorioCompleto } = useData()
+  useEffect(() => {
+    if (rel?.listaSemAnexos && rel.id) garantirRelatorioCompleto(rel, 'reparacao')
+  }, [rel?.id, rel?.listaSemAnexos, garantirRelatorioCompleto])
   if (!rel) return <p className="text-muted">Sem relatório disponível.</p>
   const pecas = (() => { try { return JSON.parse(rel.pecasUsadas || '[]') } catch { return [] } })()
 

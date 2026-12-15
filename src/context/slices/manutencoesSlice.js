@@ -28,6 +28,7 @@ export function createManutencoesHandlers(deps) {
     getManutencoes,
     getManutencoesRef,
     getRelatorios,
+    getRelatoriosReparacao,
     setManutencoes,
     setRelatorios,
     setClientes,
@@ -37,7 +38,6 @@ export function createManutencoesHandlers(deps) {
     setMarcas,
     setMaquinas,
     setReparacoes,
-    setRelatoriosReparacao,
     setTecnicos,
     setPecasPlano,
     persist,
@@ -289,7 +289,7 @@ export function createManutencoesHandlers(deps) {
     if (agendaCompletaBusyRef.current) {
       return { ok: false, reason: 'busy' }
     }
-    const { isTokenValid, fetchTodosOsDados, apiManutencoes } = await import('../../services/apiService')
+    const { isTokenValid, fetchDadosNucleo, apiManutencoes } = await import('../../services/apiService')
     if (!isTokenValid()) return { ok: false, reason: 'auth' }
     if (!navigator.onLine) return { ok: false, reason: 'offline' }
 
@@ -297,7 +297,7 @@ export function createManutencoesHandlers(deps) {
     const estadoEscritaNoInicio = lerEstadoEscrita?.() ?? { revisao: 0, emCurso: 0 }
     try {
       const hojeStr = getHojeAzores()
-      const d = await fetchTodosOsDados()
+      const d = await fetchDadosNucleo()
       const ignorarTaxonomia = leituraEstaObsoleta?.(estadoEscritaNoInicio) === true
       const maqs = d.maquinas ?? []
       const categoriasD = d.categorias ?? []
@@ -382,9 +382,7 @@ export function createManutencoesHandlers(deps) {
       }
       setMarcas(prev => mergeMarcasPreferIncoming(d.marcas ?? [], prev))
       setMaquinas(maquinasMerged)
-      setRelatorios(prev => mergeRelatoriosMantendoEnvio(prev, d.relatorios ?? []))
       setReparacoes(d.reparacoes ?? [])
-      setRelatoriosReparacao(d.relatoriosReparacao ?? [])
       setTecnicos(d.tecnicos ?? [])
       setPecasPlano(Array.isArray(d.pecasPlano) ? d.pecasPlano : [])
 
@@ -397,6 +395,8 @@ export function createManutencoesHandlers(deps) {
         ...d,
         manutencoes: acc,
         maquinas: maquinasMerged,
+        relatorios: getRelatorios?.() ?? [],
+        relatoriosReparacao: getRelatoriosReparacao?.() ?? [],
         categorias: ignorarTaxonomia ? (getCategorias?.() ?? d.categorias) : d.categorias,
         subcategorias: ignorarTaxonomia ? (getSubcategorias?.() ?? d.subcategorias) : d.subcategorias,
         checklistItems: checklistParaCache,

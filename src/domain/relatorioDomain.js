@@ -21,6 +21,12 @@ export function mergeRelatoriosMantendoEnvio(prev, incoming) {
     if (old.ultimoEnvio && !merged.ultimoEnvio) {
       merged.ultimoEnvio = old.ultimoEnvio
     }
+    // A lista resumida não traz fotos nem assinatura. Conserva as que já estavam no aparelho.
+    if (merged.listaSemAnexos && !old.listaSemAnexos) {
+      if (old.fotos != null) merged.fotos = old.fotos
+      if (old.assinaturaDigital != null) merged.assinaturaDigital = old.assinaturaDigital
+      merged.listaSemAnexos = false
+    }
     return merged
   })
 }
