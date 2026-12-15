@@ -11,7 +11,6 @@ import {
   collectClienteCascadeIds,
 } from '../../domain/clientesDomain'
 import { schedulePersistViaApi } from '../../domain/crudPersistDomain'
-import { saveCache } from '../../services/localCache'
 
 /**
  * @param {object} deps
@@ -34,6 +33,7 @@ export function createClientesHandlers(deps) {
     getChecklistItems,
     persist,
     logger,
+    gravarCacheLocal,
   } = deps
 
   const addCliente = (c) => {
@@ -112,7 +112,7 @@ export function createClientesHandlers(deps) {
       await apiReparacoes.bulkRestore([])
       await apiMaquinas.bulkRestore([])
       await apiClientes.bulkRestore([])
-      await saveCache({
+      await gravarCacheLocal({
         clientes: [],
         categorias: getCategorias(),
         subcategorias: getSubcategorias(),

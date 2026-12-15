@@ -395,29 +395,31 @@ export async function fetchDadosNucleo() {
     apiManutencoes.list(),
     apiReparacoes.list(),
   ])
+  const listasOpcionaisEmFalta = []
   let marcas = []
   try {
     marcas = await apiMarcas.list()
   } catch (err) {
     avisarListaOpcional('marcas', err)
-    marcas = []
+    listasOpcionaisEmFalta.push('marcas')
   }
   let tecnicos = []
   try {
     tecnicos = await apiTecnicos.list()
   } catch (err) {
     avisarListaOpcional('tecnicos', err)
-    tecnicos = []
+    listasOpcionaisEmFalta.push('tecnicos')
   }
   let pecasPlano = []
   try {
     pecasPlano = await apiPecasPlano.list()
   } catch (err) {
     avisarListaOpcional('pecasPlano', err)
-    pecasPlano = []
+    listasOpcionaisEmFalta.push('pecasPlano')
   }
   return {
     clientes, categorias, subcategorias, checklistItems, maquinas, marcas, tecnicos, pecasPlano, manutencoes, reparacoes,
+    listasOpcionaisEmFalta,
   }
 }
 

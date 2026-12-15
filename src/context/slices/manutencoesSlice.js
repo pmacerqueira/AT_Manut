@@ -21,7 +21,7 @@ import { minDataManutencaoAberta } from '../../utils/proximaManutAgenda'
 import { normEntityId } from '../../utils/frotaReportHelpers'
 import { getHojeAzores } from '../../utils/datasAzores'
 import { mergeMarcasPreferIncoming } from '../../domain/marcasDomain'
-import { saveCache } from '../../services/localCache'
+import { nucleoSemListasFalhadas } from '../../domain/listasOpcionaisNucleo'
 
 export function createManutencoesHandlers(deps) {
   const {
@@ -54,6 +54,10 @@ export function createManutencoesHandlers(deps) {
     getCategorias,
     getSubcategorias,
     getChecklistItems,
+    getMarcas,
+    getTecnicos,
+    getPecasPlano,
+    gravarCacheLocal,
   } = deps
 
   const addManutencao = (m) => {
@@ -297,7 +301,11 @@ export function createManutencoesHandlers(deps) {
     const estadoEscritaNoInicio = lerEstadoEscrita?.() ?? { revisao: 0, emCurso: 0 }
     try {
       const hojeStr = getHojeAzores()
-      const d = await fetchDadosNucleo()
+      const d = nucleoSemListasFalhadas(await fetchDadosNucleo(), {
+        marcas: getMarcas?.() ?? [],
+        tecnicos: getTecnicos?.() ?? [],
+        pecasPlano: getPecasPlano?.() ?? [],
+      })
       const ignorarTaxonomia = leituraEstaObsoleta?.(estadoEscritaNoInicio) === true
       const maqs = d.maquinas ?? []
       const categoriasD = d.categorias ?? []
@@ -355,16 +363,25 @@ export function createManutencoesHandlers(deps) {
 
       setManutencoes(acc)
 
-      const updates = []
+      const jobs = []
       for (const maq of maqs) {
         const proxima = minDataManutencaoAberta(maq.id, acc)
         const oldV = maq.proximaManut ?? null
         const newV = proxima ?? null
         if (String(oldV ?? '') !== String(newV ?? '')) {
-          updates.push(updateMaquina(maq.id, { proximaManut: proxima }))
+          jobs.push(() => updateMaquina(maq.id, { proximaManut: proxima }))
         }
       }
-      await Promise.all(updates)
+      // Duas de cada vez. Enviar as 30 em paralelo esgota o alojamento (HTTP 508)
+      // e a ficha que falha fica «por enviar» neste telemóvel.
+      const fila = jobs.slice()
+      const trabalhadores = Math.min(2, fila.length)
+      await Promise.all(Array.from({ length: trabalhadores }, async () => {
+        while (fila.length) {
+          const job = fila.shift()
+          await job()
+        }
+      }))
 
       const maquinasMerged = maqs.map(m => ({
         ...m,
@@ -391,7 +408,7 @@ export function createManutencoesHandlers(deps) {
       const checklistParaCache = ignorarTaxonomia
         ? (getChecklistItems?.() ?? d.checklistItems)
         : (prepararChecklistDoServidor ? prepararChecklistDoServidor(d.checklistItems) : d.checklistItems)
-      await saveCache({
+      await gravarCacheLocal({
         ...d,
         manutencoes: acc,
         maquinas: maquinasMerged,
@@ -406,7 +423,7 @@ export function createManutencoesHandlers(deps) {
         recalculadas,
         removidas: uniqueDeletes.length,
         criadas: rowsCreated.length,
-        proximaAtualizadas: updates.length,
+        proximaAtualizadas: jobs.length,
       })
 
       return {
@@ -414,7 +431,7 @@ export function createManutencoesHandlers(deps) {
         recalculadas,
         removidas: uniqueDeletes.length,
         criadas: rowsCreated.length,
-        proximaAtualizadas: updates.length,
+        proximaAtualizadas: jobs.length,
       }
     } finally {
       agendaCompletaBusyRef.current = false

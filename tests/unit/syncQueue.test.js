@@ -13,7 +13,7 @@ globalThis.localStorage = {
 }
 
 const mod = await import('../../src/services/syncQueue.js')
-const { initQueue, enqueue, queueSize, queueItems, removeItem, processQueue, queueBackend, __resetQueueForTests } = mod
+const { initQueue, enqueue, queueSize, queueItems, removeItem, processQueue, setItemSending, queueBackend, __resetQueueForTests } = mod
 
 describe('syncQueue (fallback sem IndexedDB)', () => {
   beforeEach(() => {
@@ -61,6 +61,74 @@ describe('syncQueue (fallback sem IndexedDB)', () => {
     const invalido = Object.assign(new Error('Bad request'), { status: 400 })
     res = await processQueue(async () => { throw invalido })
     assert.deepEqual(res, { processed: 0, failed: 1 })
+    assert.equal(queueSize(), 0)
+  })
+
+  it('um envio em curso não bloqueia o resto; um envio abandonado volta a ser tentado', async () => {
+    await initQueue()
+    const a = enqueue({ resource: 'manutencoes', action: 'delete', id: 'mt-rav', data: {} })
+    enqueue({ resource: 'maquinas', action: 'update', id: 'maq-1', data: { proximaManut: '2026-12-20' } })
+    setItemSending(a.queueId, true)
+    const chamadas = []
+    let res = await processQueue(async (resource) => { chamadas.push(resource) })
+    assert.deepEqual(chamadas, ['maquinas'])
+    assert.deepEqual(res, { processed: 1, failed: 0 })
+    assert.equal(queueSize(), 1)
+
+    setItemSending(a.queueId, true, Date.now() - 10 * 60_000)
+    res = await processQueue(async (resource) => { chamadas.push(resource) })
+    assert.deepEqual(chamadas, ['maquinas', 'manutencoes'])
+    assert.equal(queueSize(), 0)
+  })
+
+  it('não deixa uma gravação posterior do mesmo registo ultrapassar a que está no ar', async () => {
+    await initQueue()
+    const primeira = enqueue({ resource: 'maquinas', action: 'update', id: 'maq-1', data: { proximaManut: '2026-07-01' } })
+    enqueue({ resource: 'maquinas', action: 'update', id: 'maq-1', data: { proximaManut: '2026-10-01' } })
+    enqueue({ resource: 'maquinas', action: 'update', id: 'maq-2', data: { proximaManut: '2026-08-01' } })
+    setItemSending(primeira.queueId, true)
+    const chamadas = []
+    const res = await processQueue(async (_resource, _action, opts) => { chamadas.push(opts.id) })
+    assert.deepEqual(chamadas, ['maq-2'])
+    assert.deepEqual(res, { processed: 1, failed: 0 })
+    assert.equal(queueSize(), 2)
+  })
+
+  it('uma criação em curso impede o update seguinte do mesmo registo', async () => {
+    await initQueue()
+    const criada = enqueue({ resource: 'manutencoes', action: 'create', data: { id: 'mt-1' } })
+    enqueue({ resource: 'manutencoes', action: 'update', id: 'mt-1', data: { estado: 'concluida' } })
+    enqueue({ resource: 'manutencoes', action: 'update', id: 'mt-2', data: { estado: 'concluida' } })
+    setItemSending(criada.queueId, true)
+    const chamadas = []
+    await processQueue(async (_resource, _action, opts) => { chamadas.push(opts.id) })
+    assert.deepEqual(chamadas, ['mt-2'])
+    assert.equal(queueSize(), 2)
+  })
+
+  it('não repete replace_maquina enquanto a escrita e a releitura ainda cabem no prazo', async () => {
+    await initQueue()
+    const item = enqueue({
+      resource: 'pecasPlano',
+      action: 'replace_maquina',
+      data: { maquinaId: 'maq-1', items: [] },
+    })
+    enqueue({
+      resource: 'pecasPlano',
+      action: 'update',
+      id: 'pp-1',
+      data: { maquinaId: 'maq-1', nome: 'filtro' },
+    })
+    setItemSending(item.queueId, true, Date.now() - 60_000)
+    let chamadas = 0
+    await processQueue(async () => { chamadas += 1 })
+    assert.equal(chamadas, 0)
+    assert.equal(queueSize(), 2)
+
+    setItemSending(item.queueId, true, Date.now() - 10 * 60_000)
+    const enviados = []
+    await processQueue(async (_resource, action) => { enviados.push(action) })
+    assert.deepEqual(enviados, ['replace_maquina', 'update'])
     assert.equal(queueSize(), 0)
   })
 

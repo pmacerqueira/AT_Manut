@@ -9,6 +9,38 @@ Política de continuidade:
 
 ---
 
+## [1.17.43] — 2026-12-15 — Uma lista que falhou não apaga a cópia local
+
+### Correcções
+- **Técnicos, peças do plano e marcas:** se o servidor não devolver essa lista, a cópia neste telemóvel mantém a que já tinha. Um recarregamento antigo deixa de a substituir por uma lista vazia.
+
+---
+
+## [1.17.42] — 2026-12-15 — A cópia neste telemóvel não perde a última resposta boa
+
+### Correcções
+- **Cópia local:** um recarregamento que já chegou ao servidor fica guardado neste telemóvel, mesmo que o recarregamento seguinte comece e falhe antes de gravar.
+- **Sincronizar agenda e apagar clientes:** essas gravações entram na mesma fila. Um recarregamento que tinha começado antes deixa de escrever por cima delas.
+
+---
+
+## [1.17.41] — 2026-12-15 — A gravação pendente já não se atropela a si própria
+
+### Correcções
+- **Fila por enviar:** uma gravação que ainda está a caminho do servidor deixa passar operações de outros registos, mas a gravação seguinte do mesmo registo espera. Deixa de chegar primeiro e de ser descartada ou substituída.
+- **Plano de peças:** substituir as peças de um equipamento pode demorar a escrita e a releitura (cerca de 90 segundos). Esse envio deixa de ser tratado como interrompido aos 20 segundos e de ser repetido enquanto o primeiro ainda corre.
+- **Recarregar depois de sincronizar:** se dois carregamentos se cruzam, o que começou primeiro já não volta a pintar o ecrã com a fotografia antiga dos dados.
+
+---
+
+## [1.17.40] — 2026-12-15 — A gravação que fica no telemóvel volta a ser enviada
+
+### Correcções
+- **Sincronizar agenda:** as datas da próxima manutenção deixam de ser enviadas todas ao mesmo tempo. O alojamento recusava o excesso (HTTP 508) e uma ficha ficava só no telemóvel.
+- **Fila por enviar:** uma operação interrompida já não impede as seguintes, e o recarregamento dos dados já não bloqueia a tentativa seguinte. A faixa amarela «por enviar» consegue concluir.
+
+---
+
 ## [1.17.39] — 2026-12-15 — O painel volta a mostrar a agenda sem esperar pelas fotografias
 
 ### Correcções
