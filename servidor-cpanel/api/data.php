@@ -1251,7 +1251,7 @@ switch ($action) {
         // (dezenas de MB). O registo completo continua em action=get.
         $omitirAnexos = (($body['vista'] ?? '') === 'resumo')
             && in_array($resource, ['relatorios', 'relatoriosReparacao'], true);
-        $colunasResumo = static function (array $cols, string $alias = ''): string {
+        $colunasResumo = static function (array $cols, string $alias = '') use ($omitirAnexos): string {
             if (!$omitirAnexos) return '';
             $out = [];
             foreach ($cols as $col) {
