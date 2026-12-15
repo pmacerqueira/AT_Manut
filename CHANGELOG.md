@@ -9,6 +9,13 @@ Política de continuidade:
 
 ---
 
+## [1.17.43] — 2026-12-15 — Uma lista que falhou não apaga a cópia local
+
+### Correcções
+- **Técnicos, peças do plano e marcas:** se o servidor não devolver essa lista, a cópia neste telemóvel mantém a que já tinha. Um recarregamento antigo deixa de a substituir por uma lista vazia.
+
+---
+
 ## [1.17.42] — 2026-12-15 — A cópia neste telemóvel não perde a última resposta boa
 
 ### Correcções

@@ -21,6 +21,7 @@ import { minDataManutencaoAberta } from '../../utils/proximaManutAgenda'
 import { normEntityId } from '../../utils/frotaReportHelpers'
 import { getHojeAzores } from '../../utils/datasAzores'
 import { mergeMarcasPreferIncoming } from '../../domain/marcasDomain'
+import { nucleoSemListasFalhadas } from '../../domain/listasOpcionaisNucleo'
 
 export function createManutencoesHandlers(deps) {
   const {
@@ -53,6 +54,9 @@ export function createManutencoesHandlers(deps) {
     getCategorias,
     getSubcategorias,
     getChecklistItems,
+    getMarcas,
+    getTecnicos,
+    getPecasPlano,
     gravarCacheLocal,
   } = deps
 
@@ -297,7 +301,11 @@ export function createManutencoesHandlers(deps) {
     const estadoEscritaNoInicio = lerEstadoEscrita?.() ?? { revisao: 0, emCurso: 0 }
     try {
       const hojeStr = getHojeAzores()
-      const d = await fetchDadosNucleo()
+      const d = nucleoSemListasFalhadas(await fetchDadosNucleo(), {
+        marcas: getMarcas?.() ?? [],
+        tecnicos: getTecnicos?.() ?? [],
+        pecasPlano: getPecasPlano?.() ?? [],
+      })
       const ignorarTaxonomia = leituraEstaObsoleta?.(estadoEscritaNoInicio) === true
       const maqs = d.maquinas ?? []
       const categoriasD = d.categorias ?? []

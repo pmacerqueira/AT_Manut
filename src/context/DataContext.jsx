@@ -28,6 +28,7 @@ import { APP_VERSION } from '../config/version'
 import { logger } from '../utils/logger'
 import { saveCache, loadCache } from '../services/localCache'
 import { createCacheWriteQueue } from '../domain/cacheWriteQueue'
+import { nucleoSemListasFalhadas } from '../domain/listasOpcionaisNucleo'
 import { enqueue, initQueue, processQueue, queueSize, removeItem, setItemSending } from '../services/syncQueue'
 import { purgeExpiredExecDrafts } from '../services/execDraft'
 import { API_TIMEOUT_BULK_MS } from '../config/limits'
@@ -222,7 +223,11 @@ export function DataProvider({ children }) {
     }
 
     try {
-      const d = await fetchDadosNucleo()
+      const d = nucleoSemListasFalhadas(await fetchDadosNucleo(), {
+        marcas: marcasRef.current,
+        tecnicos: tecnicosRef.current,
+        pecasPlano: pecasPlanoRef.current,
+      })
       const ignorarTaxonomia = leituraEstaObsoleta(estadoEscritaNoInicio)
       if (aindaActual()) {
         if (!ignorarTaxonomia) {
@@ -717,6 +722,9 @@ export function DataProvider({ children }) {
       getCategorias: () => categoriasRef.current,
       getSubcategorias: () => subcategoriasRef.current,
       getChecklistItems: () => checklistItemsRef.current,
+      getMarcas: () => marcasRef.current,
+      getTecnicos: () => tecnicosRef.current,
+      getPecasPlano: () => pecasPlanoRef.current,
       gravarCacheLocal,
     }),
     [persist, scheduleSyncProximaParaMaquinas, updateMaquina, fetchTodos, lerEstadoEscrita, leituraEstaObsoleta, prepararChecklistDoServidor, gravarCacheLocal],
