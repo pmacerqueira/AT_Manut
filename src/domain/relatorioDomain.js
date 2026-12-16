@@ -4,7 +4,8 @@
 
 /**
  * Ao substituir relatórios vindos da API, preserva `enviadoParaCliente` / `ultimoEnvio`
- * quando o servidor ainda não devolve esses campos.
+ * que ainda só existem neste aparelho. A lista traz sempre a chave; enquanto a gravação
+ * não chegou ao servidor o valor vem null e não pode apagar a cópia local.
  */
 export function mergeRelatoriosMantendoEnvio(prev, incoming) {
   if (!Array.isArray(incoming)) return prev
@@ -13,13 +14,12 @@ export function mergeRelatoriosMantendoEnvio(prev, incoming) {
     const old = map.get(r.id)
     if (!old) return r
     const merged = { ...r }
+    const newHasEmail = !!String(merged.enviadoParaCliente?.email || '').trim()
     const oldHasEmail = !!String(old.enviadoParaCliente?.email || '').trim()
-    if (!Object.prototype.hasOwnProperty.call(r, 'enviadoParaCliente')) {
-      if (oldHasEmail) merged.enviadoParaCliente = old.enviadoParaCliente
-    } else if (r.enviadoParaCliente != null && !r.enviadoParaCliente.email && oldHasEmail) {
+    if (!newHasEmail && oldHasEmail) {
       merged.enviadoParaCliente = old.enviadoParaCliente
     }
-    if (!Object.prototype.hasOwnProperty.call(r, 'ultimoEnvio') && old.ultimoEnvio) {
+    if (old.ultimoEnvio && !merged.ultimoEnvio) {
       merged.ultimoEnvio = old.ultimoEnvio
     }
     // A lista resumida não traz fotos nem assinatura. Conserva as que já estavam no aparelho.
@@ -73,7 +73,7 @@ export function lerEmailDestinatarioAceite(relatorio) {
  * Não marca o relatório como enviado. A data de um envio anterior mantém-se.
  *
  * - `manter`: o cliente já recebeu o relatório; não mexer em ultimoEnvio
- * - `invalido`: o texto não é um email; a gravação deve parar
+ * - `invalido`: o texto não é um email. Só o envio deve parar; gravar o relatório continua
  * - `gravar`: ultimoEnvio novo, ou null para apagar o campo
  */
 export function aplicarDestinatarioAceite(relatorio, email) {

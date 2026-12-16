@@ -16,11 +16,16 @@ describe('mergeRelatoriosMantendoEnvio', () => {
     assert.equal(merged[0].enviadoParaCliente.email, 'a@b.pt')
   })
 
-  it('keeps an explicit clear of the accepted recipient', () => {
-    const prev = [{ id: 'r1', ultimoEnvio: { destinatarioAceite: 'oficina@lapadana.pt' } }]
-    const incoming = [{ id: 'r1', ultimoEnvio: null }]
+  it('keeps a phone-only recipient when the server still returns null', () => {
+    const prev = [{
+      id: 'r1',
+      ultimoEnvio: { destinatarioAceite: 'oficina@lapadana.pt' },
+      enviadoParaCliente: { email: 'oficina@lapadana.pt' },
+    }]
+    const incoming = [{ id: 'r1', ultimoEnvio: null, enviadoParaCliente: null }]
     const merged = mergeRelatoriosMantendoEnvio(prev, incoming)
-    assert.equal(merged[0].ultimoEnvio, null)
+    assert.equal(merged[0].ultimoEnvio.destinatarioAceite, 'oficina@lapadana.pt')
+    assert.equal(merged[0].enviadoParaCliente.email, 'oficina@lapadana.pt')
   })
 
   it('keeps photos already stored when the new list omitted them', () => {

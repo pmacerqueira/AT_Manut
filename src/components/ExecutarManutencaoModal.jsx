@@ -1596,13 +1596,8 @@ export default function ExecutarManutencaoModal({ isOpen, onClose, manutencao, m
       return
     }
     const decisaoEmail = aplicarDestinatarioAceite(rel, emailDestinatario)
-    if (decisaoEmail.acao === 'invalido') {
-      avisarBloqueio(
-        pretendeEnviar
-          ? 'O email do destinatário não é válido. Corrija-o ou grave sem enviar.'
-          : 'O email do destinatário não é válido. Corrija-o ou deixe o campo vazio.',
-        'assinatura',
-      )
+    if (decisaoEmail.acao === 'invalido' && pretendeEnviar) {
+      avisarBloqueio('O email do destinatário não é válido. Corrija-o ou grave sem enviar.', 'assinatura')
       return
     }
     if (decisaoEmail.acao === 'gravar' && (decisaoEmail.ultimoEnvio != null || rel?.ultimoEnvio)) {
@@ -1991,10 +1986,6 @@ export default function ExecutarManutencaoModal({ isOpen, onClose, manutencao, m
 
     const relJaNoCliente = isRelatorioEnviadoAoCliente(rel)
     const decisaoEmailCorrecao = relJaNoCliente ? { acao: 'manter' } : aplicarDestinatarioAceite(rel, emailDestinatario)
-    if (decisaoEmailCorrecao.acao === 'invalido') {
-      avisarBloqueio('O email do destinatário não é válido. Corrija-o ou deixe o campo vazio para o retirar.', 'assinatura')
-      return
-    }
     const gravarEmailCorrecao = decisaoEmailCorrecao.acao === 'gravar'
       && (decisaoEmailCorrecao.ultimoEnvio != null || !!rel.ultimoEnvio)
 

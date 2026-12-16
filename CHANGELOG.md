@@ -9,6 +9,17 @@ Política de continuidade:
 
 ---
 
+## [1.17.48] — 2026-12-16 — O telemóvel não perde o email por gravar
+
+### Correcções
+- **Recarregar:** um endereço ou uma marca de envio que ainda só está neste telemóvel deixa de desaparecer quando a lista do servidor traz esse campo vazio.
+- **Gravar o relatório:** um email da ficha do cliente que não seja um endereço simples deixa de impedir a gravação. O envio é que continua a pedir um email válido.
+
+### Qualidade
+- **217 testes unitários** a passar.
+
+---
+
 ## [1.17.47] — 2026-12-16 — O email aceite deixa de se perder
 
 ### Correcções
