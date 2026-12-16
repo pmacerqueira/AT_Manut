@@ -29,6 +29,7 @@ import UltimaVisitaPanel from './executarManutencao/UltimaVisitaPanel'
 import { resumoUltimaVisita } from '../domain/ultimaVisitaDomain'
 import { clearExecDraft, draftAplicavel, loadExecDraft, saveExecDraft } from '../services/execDraft'
 import { usePermissions, isRelatorioEnviadoAoCliente } from '../hooks/usePermissions'
+import { lerEmailDestinatarioAceite, ultimoEnvioComDestinatarioAceite } from '../domain/relatorioDomain'
 import { formatarDataPT, distribuirHorarios, buildFeriadosSet, proximoDiaUtilLivre } from '../utils/diasUteis'
 import { enviarRelatorioEmail } from '../services/emailService'
 import { MAX_FOTOS } from '../config/limits'
@@ -566,8 +567,9 @@ export default function ExecutarManutencaoModal({ isOpen, onClose, manutencao, m
     setErroAssinatura('')
     setAssinaturaFeita(false)
     setSignatureClearedByUser(false)
-    const clienteEmail = cli?.email ?? ''
-    setEmailDestinatario(clienteEmail)
+    const clienteEmail = (cli?.email ?? '').trim()
+    const emailInicial = lerEmailDestinatarioAceite(existingRel) || clienteEmail
+    setEmailDestinatario(emailInicial)
     const assinaturaBaseline = !!(
       existingRel?.assinaturaDigital ||
       assinanteResolvido.assinaturaDigital ||
@@ -576,7 +578,7 @@ export default function ExecutarManutencaoModal({ isOpen, onClose, manutencao, m
     execCancelBaselineRef.current = snapshotExecCancelState({
       form: nextForm,
       fotos: nextFotos,
-      emailDestinatario: clienteEmail,
+      emailDestinatario: emailInicial,
       assinaturaFeita: assinaturaBaseline,
       step: 1,
       confirmaEquipamentoSerie: false,
@@ -1588,6 +1590,10 @@ export default function ExecutarManutencaoModal({ isOpen, onClose, manutencao, m
       ...(pecasParaRelatorio !== undefined && { pecasUsadas: pecasParaRelatorio }),
       ...(hContadorRel != null && { horasLeituraContador: hContadorRel }),
     }
+    if (!enviarEmailAoGravar) {
+      const aceite = ultimoEnvioComDestinatarioAceite(rel, emailDestinatario)
+      if (aceite) relPayload.ultimoEnvio = aceite
+    }
     if (isKaeserAbcdMaq && form.tipoManutKaeser && manutencaoAtual?.tipo !== 'montagem') {
       const aud = kaeserAuditoriaRef.current
       const sug = aud.tipoSugerido
@@ -1945,11 +1951,7 @@ export default function ExecutarManutencaoModal({ isOpen, onClose, manutencao, m
       avisarBloqueio(msgNotasAdmin)
       return
     }
-    const msgChapaAdmin = mensagemFotoChapa(form, { confirmada: true })
-    if (msgChapaAdmin) {
-      avisarBloqueio(msgChapaAdmin)
-      return
-    }
+    // Corrigir um relatório já feito não volta a exigir a foto da chapa.
     const msgFotosAdmin = mensagemFotosEquipamento(fotos, form.fotoChapa)
     if (msgFotosAdmin) {
       avisarBloqueio(msgFotosAdmin)
@@ -1964,6 +1966,8 @@ export default function ExecutarManutencaoModal({ isOpen, onClose, manutencao, m
     }
 
     if (modoElevador && rel.assinadoPeloCliente) {
+      const aceiteAssinado = ultimoEnvioComDestinatarioAceite(rel, emailDestinatario)
+      if (aceiteAssinado) updateRelatorio(rel.id, { ultimoEnvio: aceiteAssinado })
       const numAd = numeroAditamento(rel.numeroRelatorio, todosRelatorios)
       const respostasAditamento = aplicarForaDeServico(items, form.checklistRespostas)
       addRelatorio({
@@ -2017,6 +2021,8 @@ export default function ExecutarManutencaoModal({ isOpen, onClose, manutencao, m
       tecnico: form.tecnico,
       nomeAssinante: form.nomeAssinante.trim(),
     }
+    const aceiteCorrecao = ultimoEnvioComDestinatarioAceite(rel, emailDestinatario)
+    if (aceiteCorrecao) relPayload.ultimoEnvio = aceiteCorrecao
     if (isKaeserPeriodicExec) {
       relPayload.tipoManutKaeser = form.tipoManutKaeser || null
       relPayload.pecasUsadas = sanitizarPecasRelatorio(form.pecasUsadas || [])
@@ -2436,6 +2442,23 @@ export default function ExecutarManutencaoModal({ isOpen, onClose, manutencao, m
         <form onSubmit={handleSubmit}>
         <div className="wizard-body">
 
+          {isCorrectionMode && rel && !isRelatorioEnviadoAoCliente(rel) && (
+            <div className="form-section email-section" data-testid="email-aceite-correcao">
+              <h3 className="admin-edit-section-title">Email aceite para envio</h3>
+              <p className="wizard-step-hint">Endereço guardado com este relatório. Guardar a correcção não envia o email.</p>
+              <label>
+                <span>Email do destinatário</span>
+                <input
+                  type="email"
+                  value={emailDestinatario}
+                  onChange={e => setEmailDestinatario(e.target.value)}
+                  placeholder="exemplo@empresa.pt"
+                  autoComplete="email"
+                />
+              </label>
+            </div>
+          )}
+
           {!isCorrectionMode && draftInfo.status === 'restored' && (
             <div className="exec-draft-banner" role="status" data-testid="exec-draft-banner">
               <History size={15} />
@@ -2740,6 +2763,7 @@ export default function ExecutarManutencaoModal({ isOpen, onClose, manutencao, m
               carregando={fotoCarregando}
               onChange={handleFotoChapa}
               inputRef={chapaVerifRef}
+              obrigatoria={false}
             />
           )}
 

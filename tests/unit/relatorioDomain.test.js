@@ -1,6 +1,11 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { mergeRelatoriosMantendoEnvio, proximoNumeroRelatorioSequencial } from '../../src/domain/relatorioDomain.js'
+import {
+  lerEmailDestinatarioAceite,
+  mergeRelatoriosMantendoEnvio,
+  proximoNumeroRelatorioSequencial,
+  ultimoEnvioComDestinatarioAceite,
+} from '../../src/domain/relatorioDomain.js'
 
 describe('mergeRelatoriosMantendoEnvio', () => {
   it('preserves enviadoParaCliente when incoming lacks it', () => {
@@ -18,6 +23,35 @@ describe('mergeRelatoriosMantendoEnvio', () => {
     assert.deepEqual(merged[0].fotos, ['data:image/jpeg,abc'])
     assert.equal(merged[0].assinaturaDigital, 'data:image/png,sig')
     assert.equal(merged[0].listaSemAnexos, false)
+  })
+})
+
+describe('email aceite ainda por enviar', () => {
+  it('guarda o endereço sem o marcar como enviado', () => {
+    const envio = ultimoEnvioComDestinatarioAceite(null, ' oficina@lapadana.pt ')
+    assert.deepEqual(envio, { destinatarioAceite: 'oficina@lapadana.pt' })
+    assert.equal(envio.data, undefined)
+    assert.equal(lerEmailDestinatarioAceite({ ultimoEnvio: envio }), 'oficina@lapadana.pt')
+  })
+
+  it('lê o endereço gravado num relatório por enviar', () => {
+    const rel = { ultimoEnvio: { destinatarioAceite: 'aceite@cliente.pt' } }
+    assert.equal(lerEmailDestinatarioAceite(rel), 'aceite@cliente.pt')
+  })
+
+  it('não substitui um envio já registado', () => {
+    const rel = {
+      enviadoParaCliente: { email: 'ja-enviado@cliente.pt' },
+      ultimoEnvio: { data: '2026-12-15T12:00:00.000Z', destinatario: 'ja-enviado@cliente.pt' },
+    }
+    assert.equal(ultimoEnvioComDestinatarioAceite(rel, 'outro@cliente.pt'), null)
+    assert.equal(lerEmailDestinatarioAceite(rel), '')
+  })
+
+  it('ignora um endereço vazio ou inválido', () => {
+    assert.equal(ultimoEnvioComDestinatarioAceite(null, '   '), null)
+    assert.equal(ultimoEnvioComDestinatarioAceite(null, 'sem-arroba'), null)
+    assert.equal(lerEmailDestinatarioAceite({ ultimoEnvio: { destinatarioAceite: 'nao-e-email' } }), '')
   })
 })
 

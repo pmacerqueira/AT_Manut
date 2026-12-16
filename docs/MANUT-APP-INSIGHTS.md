@@ -155,6 +155,6 @@ O workspace `c:\Cursor_Projetos\NAVEL` contém vários projectos independentes (
 
 **Onde:** `ChecklistElevadorPonto.jsx`, `NotasStep.jsx`, `ClienteStep.jsx`, `relatorioElevadorPreventivo.js`, `ExecutarManutencaoModal.jsx`, checklist periódica no MySQL, `servidor-cpanel/send-email.php`. Plano: `docs/PLANO-RELATORIOS-ELEVADORES-PREVENTIVA.md` e `docs/PLANO-FLUXOS-EXECUCAO.md`.
 
-**Testes:** `npm run test:unit` — 191 testes. A suite E2E completa não foi corrida nesta publicação.
+**Testes:** `npm run test:unit` — 211 testes. A suite E2E completa não foi corrida nesta publicação.
 
 **Risco a vigiar:** rascunhos em curso guardam respostas por id de ponto; pontos cujo texto mudou no mesmo id podem ficar com a resposta antiga associada à pergunta nova. Relatórios emitidos usam `checklistSnapshot` e não são afectados.

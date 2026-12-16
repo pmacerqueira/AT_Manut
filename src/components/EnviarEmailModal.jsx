@@ -7,6 +7,7 @@ import { enviarRelatorioEmail } from '../services/emailService'
 import { buildRelatorioManutencaoEmailArgs } from '../utils/relatorioManutencaoPayload'
 import { formatDataAzores } from '../utils/datasAzores'
 import { logger } from '../utils/logger'
+import { lerEmailDestinatarioAceite } from '../domain/relatorioDomain'
 
 const EMAIL_ADMIN = 'comercial@navel.pt'
 
@@ -15,7 +16,9 @@ export default function EnviarEmailModal({ isOpen, onClose, manutencao, relatori
   const { showToast } = useToast()
   const { showGlobalLoading, hideGlobalLoading } = useGlobalLoading()
 
-  const emailCliente = cliente?.email?.trim() ?? ''
+  const emailFicha = cliente?.email?.trim() ?? ''
+  const emailAceite = lerEmailDestinatarioAceite(relatorio)
+  const emailCliente = emailAceite || emailFicha
 
   const [checkCliente, setCheckCliente] = useState(!!emailCliente)
   const [checkAdmin, setCheckAdmin]     = useState(true)
@@ -129,8 +132,11 @@ export default function EnviarEmailModal({ isOpen, onClose, manutencao, relatori
                   disabled={enviando}
                 />
                 <span>
-                  <strong>Cliente</strong><br />
+                  <strong>{emailAceite ? 'Destinatário aceite' : 'Cliente'}</strong><br />
                   <small>{emailCliente}</small>
+                  {emailAceite && emailFicha && emailAceite.toLowerCase() !== emailFicha.toLowerCase() && (
+                    <><br /><small>Na ficha do cliente: {emailFicha}</small></>
+                  )}
                 </span>
               </label>
             ) : (

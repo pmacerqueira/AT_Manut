@@ -9,6 +9,17 @@ Política de continuidade:
 
 ---
 
+## [1.17.46] — 2026-12-16 — Corrigir um relatório já feito
+
+### Correcções
+- **Foto da chapa:** ao corrigir um relatório já gravado, o administrador e o técnico deixam de ser obrigados a tirar outra foto da chapa de identificação.
+- **Email do destinatário:** o endereço que o técnico aceita fica guardado quando grava sem enviar. Ao reabrir o relatório, esse endereço aparece. Gravar a correcção não envia o email.
+
+### Qualidade
+- **211 testes unitários** a passar. Novo teste de ecrã: corrigir um relatório por enviar mostra o email aceite e não exige a foto da chapa.
+
+---
+
 ## [1.17.45] — 2026-12-15 — F5 vai mesmo para /manut/
 
 ### Correcções
