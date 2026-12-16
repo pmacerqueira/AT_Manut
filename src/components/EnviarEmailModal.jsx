@@ -7,7 +7,7 @@ import { enviarRelatorioEmail } from '../services/emailService'
 import { buildRelatorioManutencaoEmailArgs } from '../utils/relatorioManutencaoPayload'
 import { formatDataAzores } from '../utils/datasAzores'
 import { logger } from '../utils/logger'
-import { lerEmailDestinatarioAceite } from '../domain/relatorioDomain'
+import { lerEmailDestinatarioAceite, ultimoEnvioMantendoAceitePendente } from '../domain/relatorioDomain'
 
 const EMAIL_ADMIN = 'comercial@navel.pt'
 
@@ -54,7 +54,7 @@ export default function EnviarEmailModal({ isOpen, onClose, manutencao, relatori
     setEnviando(true)
     showGlobalLoading()
     try {
-      let sucesso = 0
+      const sucessoDests = []
       let ultimoErro = ''
       for (const dest of dests) {
         const resultado = await enviarRelatorioEmail(buildRelatorioManutencaoEmailArgs({
@@ -71,18 +71,24 @@ export default function EnviarEmailModal({ isOpen, onClose, manutencao, relatori
           logoUrl: `${import.meta.env.BASE_URL}NAVEL_LOGO.jpg`,
           manutencoes,
         }))
-        if (resultado?.ok) sucesso++
+        if (resultado?.ok) sucessoDests.push(dest)
         else {
           ultimoErro = resultado?.message ?? 'Erro ao enviar.'
           logger.error('EnviarEmailModal', 'enviarEmail', ultimoErro, { dest })
         }
       }
 
+      const sucesso = sucessoDests.length
       if (sucesso > 0) {
-        const destsArr = [...dests]
         const now = new Date().toISOString()
-        const relUpdate = { ultimoEnvio: { data: now, destinatario: destsArr[0] } }
-        const clientDests = destsArr.filter(e => e !== EMAIL_ADMIN)
+        const clientDests = sucessoDests.filter(e => e !== EMAIL_ADMIN)
+        const relUpdate = {
+          ultimoEnvio: ultimoEnvioMantendoAceitePendente(
+            relatorio,
+            { data: now, destinatario: sucessoDests[0] },
+            clientDests.length > 0,
+          ),
+        }
         if (clientDests.length > 0) {
           relUpdate.enviadoParaCliente = { data: now, email: clientDests[0] }
         }
@@ -95,7 +101,7 @@ export default function EnviarEmailModal({ isOpen, onClose, manutencao, relatori
         )
         logger.action('EnviarEmailModal', 'enviarEmail',
           `Relatório ${relatorio.numeroRelatorio} enviado`,
-          { destinatarios: destsArr })
+          { destinatarios: sucessoDests })
         onClose()
       } else {
         setErro(ultimoErro || 'Não foi possível enviar o email. Tente novamente.')

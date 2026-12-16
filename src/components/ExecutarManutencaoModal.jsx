@@ -29,7 +29,7 @@ import UltimaVisitaPanel from './executarManutencao/UltimaVisitaPanel'
 import { resumoUltimaVisita } from '../domain/ultimaVisitaDomain'
 import { clearExecDraft, draftAplicavel, loadExecDraft, saveExecDraft } from '../services/execDraft'
 import { usePermissions, isRelatorioEnviadoAoCliente } from '../hooks/usePermissions'
-import { lerEmailDestinatarioAceite, ultimoEnvioComDestinatarioAceite } from '../domain/relatorioDomain'
+import { aplicarDestinatarioAceite, lerEmailDestinatarioAceite, ultimoEnvioMantendoAceitePendente } from '../domain/relatorioDomain'
 import { formatarDataPT, distribuirHorarios, buildFeriadosSet, proximoDiaUtilLivre } from '../utils/diasUteis'
 import { enviarRelatorioEmail } from '../services/emailService'
 import { MAX_FOTOS } from '../config/limits'
@@ -1590,9 +1590,23 @@ export default function ExecutarManutencaoModal({ isOpen, onClose, manutencao, m
       ...(pecasParaRelatorio !== undefined && { pecasUsadas: pecasParaRelatorio }),
       ...(hContadorRel != null && { horasLeituraContador: hContadorRel }),
     }
-    if (!enviarEmailAoGravar) {
-      const aceite = ultimoEnvioComDestinatarioAceite(rel, emailDestinatario)
-      if (aceite) relPayload.ultimoEnvio = aceite
+    const pretendeEnviar = !!enviarEmailAoGravar && !semAssinatura
+    if (pretendeEnviar && !String(emailDestinatario || '').trim()) {
+      avisarBloqueio('Indique o email do cliente ou use "Gravar" para fechar sem envio.', 'assinatura')
+      return
+    }
+    const decisaoEmail = aplicarDestinatarioAceite(rel, emailDestinatario)
+    if (decisaoEmail.acao === 'invalido') {
+      avisarBloqueio(
+        pretendeEnviar
+          ? 'O email do destinatário não é válido. Corrija-o ou grave sem enviar.'
+          : 'O email do destinatário não é válido. Corrija-o ou deixe o campo vazio.',
+        'assinatura',
+      )
+      return
+    }
+    if (decisaoEmail.acao === 'gravar' && (decisaoEmail.ultimoEnvio != null || rel?.ultimoEnvio)) {
+      relPayload.ultimoEnvio = decisaoEmail.ultimoEnvio
     }
     if (isKaeserAbcdMaq && form.tipoManutKaeser && manutencaoAtual?.tipo !== 'montagem') {
       const aud = kaeserAuditoriaRef.current
@@ -1834,10 +1848,20 @@ export default function ExecutarManutencaoModal({ isOpen, onClose, manutencao, m
           const dest = emailDestinatario.trim().toLowerCase()
           if (dest && relIdFinal) {
             const nowEnvio = new Date().toISOString()
-            const patchEnvio = {
-              ultimoEnvio: { data: nowEnvio, destinatario: dest, destinatarios: [dest] },
+            const enviadoAoCliente = dest !== 'comercial@navel.pt'
+            const relComAceite = {
+              ...(rel || {}),
+              ultimoEnvio: relPayload.ultimoEnvio ?? rel?.ultimoEnvio,
+              enviadoParaCliente: rel?.enviadoParaCliente,
             }
-            if (dest !== 'comercial@navel.pt') {
+            const patchEnvio = {
+              ultimoEnvio: ultimoEnvioMantendoAceitePendente(
+                relComAceite,
+                { data: nowEnvio, destinatario: dest, destinatarios: [dest] },
+                enviadoAoCliente,
+              ),
+            }
+            if (enviadoAoCliente) {
               patchEnvio.enviadoParaCliente = { data: nowEnvio, email: dest, emails: [dest] }
             }
             updateRelatorio(relIdFinal, patchEnvio)
@@ -1965,9 +1989,17 @@ export default function ExecutarManutencaoModal({ isOpen, onClose, manutencao, m
       }
     }
 
+    const relJaNoCliente = isRelatorioEnviadoAoCliente(rel)
+    const decisaoEmailCorrecao = relJaNoCliente ? { acao: 'manter' } : aplicarDestinatarioAceite(rel, emailDestinatario)
+    if (decisaoEmailCorrecao.acao === 'invalido') {
+      avisarBloqueio('O email do destinatário não é válido. Corrija-o ou deixe o campo vazio para o retirar.', 'assinatura')
+      return
+    }
+    const gravarEmailCorrecao = decisaoEmailCorrecao.acao === 'gravar'
+      && (decisaoEmailCorrecao.ultimoEnvio != null || !!rel.ultimoEnvio)
+
     if (modoElevador && rel.assinadoPeloCliente) {
-      const aceiteAssinado = ultimoEnvioComDestinatarioAceite(rel, emailDestinatario)
-      if (aceiteAssinado) updateRelatorio(rel.id, { ultimoEnvio: aceiteAssinado })
+      if (gravarEmailCorrecao) updateRelatorio(rel.id, { ultimoEnvio: decisaoEmailCorrecao.ultimoEnvio })
       const numAd = numeroAditamento(rel.numeroRelatorio, todosRelatorios)
       const respostasAditamento = aplicarForaDeServico(items, form.checklistRespostas)
       addRelatorio({
@@ -2021,8 +2053,7 @@ export default function ExecutarManutencaoModal({ isOpen, onClose, manutencao, m
       tecnico: form.tecnico,
       nomeAssinante: form.nomeAssinante.trim(),
     }
-    const aceiteCorrecao = ultimoEnvioComDestinatarioAceite(rel, emailDestinatario)
-    if (aceiteCorrecao) relPayload.ultimoEnvio = aceiteCorrecao
+    if (gravarEmailCorrecao) relPayload.ultimoEnvio = decisaoEmailCorrecao.ultimoEnvio
     if (isKaeserPeriodicExec) {
       relPayload.tipoManutKaeser = form.tipoManutKaeser || null
       relPayload.pecasUsadas = sanitizarPecasRelatorio(form.pecasUsadas || [])

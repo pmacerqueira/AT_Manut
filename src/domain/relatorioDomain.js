@@ -13,12 +13,13 @@ export function mergeRelatoriosMantendoEnvio(prev, incoming) {
     const old = map.get(r.id)
     if (!old) return r
     const merged = { ...r }
-    const newHasEmail = merged.enviadoParaCliente?.email
-    const oldHasEmail = old.enviadoParaCliente?.email
-    if (!newHasEmail && oldHasEmail) {
+    const oldHasEmail = !!String(old.enviadoParaCliente?.email || '').trim()
+    if (!Object.prototype.hasOwnProperty.call(r, 'enviadoParaCliente')) {
+      if (oldHasEmail) merged.enviadoParaCliente = old.enviadoParaCliente
+    } else if (r.enviadoParaCliente != null && !r.enviadoParaCliente.email && oldHasEmail) {
       merged.enviadoParaCliente = old.enviadoParaCliente
     }
-    if (old.ultimoEnvio && !merged.ultimoEnvio) {
+    if (!Object.prototype.hasOwnProperty.call(r, 'ultimoEnvio') && old.ultimoEnvio) {
       merged.ultimoEnvio = old.ultimoEnvio
     }
     // A lista resumida não traz fotos nem assinatura. Conserva as que já estavam no aparelho.
@@ -49,29 +50,55 @@ function relatorioJaEnviadoAoCliente(relatorio) {
   return !!String(relatorio?.enviadoParaCliente?.email || '').trim()
 }
 
+function baseUltimoEnvio(envio) {
+  if (envio && typeof envio === 'object' && !Array.isArray(envio)) return { ...envio }
+  if (typeof envio === 'string' && envio.trim()) return { data: envio.trim() }
+  return {}
+}
+
 /**
- * Email que o técnico aceitou ao gravar, ainda sem envio.
- * Um envio já registado (com data, ou marca de enviado) não conta como aceite pendente.
+ * Email que o técnico aceitou e que ainda não foi enviado ao cliente.
+ * Um envio só à administração (ultimoEnvio com data, sem marca de cliente) continua pendente.
  */
 export function lerEmailDestinatarioAceite(relatorio) {
   if (relatorioJaEnviadoAoCliente(relatorio)) return ''
   const envio = relatorio?.ultimoEnvio
-  if (!envio || typeof envio !== 'object' || envio.data) return ''
+  if (!envio || typeof envio !== 'object' || Array.isArray(envio)) return ''
   const email = String(envio.destinatarioAceite || '').trim()
   return EMAIL_SIMPLES.test(email) ? email : ''
 }
 
 /**
- * Cópia de `ultimoEnvio` com o endereço aceite, sem data de envio.
- * Devolve null quando não há email válido ou quando já existe um envio registado.
+ * O que gravar em ultimoEnvio quando o técnico aceita, altera ou apaga o endereço.
+ * Não marca o relatório como enviado. A data de um envio anterior mantém-se.
+ *
+ * - `manter`: o cliente já recebeu o relatório; não mexer em ultimoEnvio
+ * - `invalido`: o texto não é um email; a gravação deve parar
+ * - `gravar`: ultimoEnvio novo, ou null para apagar o campo
  */
-export function ultimoEnvioComDestinatarioAceite(relatorio, email) {
-  const em = String(email || '').trim()
-  if (!EMAIL_SIMPLES.test(em)) return null
-  if (relatorioJaEnviadoAoCliente(relatorio)) return null
-  const envio = relatorio?.ultimoEnvio
-  if (typeof envio === 'string' && envio.trim()) return null
-  if (envio && typeof envio === 'object' && envio.data) return null
-  const prev = envio && typeof envio === 'object' ? envio : {}
-  return { ...prev, destinatarioAceite: em }
+export function aplicarDestinatarioAceite(relatorio, email) {
+  if (relatorioJaEnviadoAoCliente(relatorio)) return { acao: 'manter' }
+  const em = String(email ?? '').trim()
+  const prev = baseUltimoEnvio(relatorio?.ultimoEnvio)
+  if (!em) {
+    delete prev.destinatarioAceite
+    return { acao: 'gravar', ultimoEnvio: Object.keys(prev).length > 0 ? prev : null }
+  }
+  if (!EMAIL_SIMPLES.test(em)) return { acao: 'invalido' }
+  return { acao: 'gravar', ultimoEnvio: { ...prev, destinatarioAceite: em } }
+}
+
+/**
+ * Copia o endereço ainda por enviar para o registo de um envio que não chegou ao cliente.
+ * Um envio ao cliente substitui o registo e deixa cair o aceite pendente.
+ */
+export function ultimoEnvioMantendoAceitePendente(relatorio, ultimoEnvio, clienteEnviado) {
+  const base = ultimoEnvio && typeof ultimoEnvio === 'object' ? { ...ultimoEnvio } : {}
+  if (clienteEnviado) {
+    delete base.destinatarioAceite
+    return base
+  }
+  const aceite = lerEmailDestinatarioAceite(relatorio)
+  if (aceite) base.destinatarioAceite = aceite
+  return base
 }

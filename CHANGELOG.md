@@ -9,6 +9,16 @@ Política de continuidade:
 
 ---
 
+## [1.17.47] — 2026-12-16 — O email aceite deixa de se perder
+
+### Correcções
+- **Email do destinatário:** o endereço aceite fica gravado também quando se carrega em Enviar e o envio falha, fica no telemóvel, ou se guarda sem assinatura. Apagar o campo retira o endereço. Um envio só à administração não apaga o endereço do cliente nem impede corrigi-lo.
+
+### Qualidade
+- **217 testes unitários** a passar.
+
+---
+
 ## [1.17.46] — 2026-12-16 — Corrigir um relatório já feito
 
 ### Correcções

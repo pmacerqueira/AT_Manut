@@ -10,7 +10,7 @@ import { useSearchParams, useLocation, useNavigate } from 'react-router-dom'
 import { useData } from '../context/DataContext'
 import { SUBCATEGORIAS_COM_CONTADOR_HORAS, isKaeserAbcdMaquina, tipoKaeserNaPosicao } from '../context/DataContext'
 import { usePermissions, isRelatorioEnviadoAoCliente } from '../hooks/usePermissions'
-import { lerEmailDestinatarioAceite } from '../domain/relatorioDomain'
+import { lerEmailDestinatarioAceite, ultimoEnvioMantendoAceitePendente } from '../domain/relatorioDomain'
 import RelatorioView from '../components/RelatorioView'
 import ExecutarManutencaoModal from '../components/ExecutarManutencaoModal'
 import RecolherAssinaturaModal from '../components/RecolherAssinaturaModal'
@@ -724,8 +724,14 @@ export default function Manutencoes() {
       const sucesso = sucessoDests.length
       if (sucesso > 0) {
         const now = new Date().toISOString()
-        const relUpdate = { ultimoEnvio: { data: now, destinatario: sucessoDests[0], destinatarios: sucessoDests } }
         const clientDests = sucessoDests.filter(e => e !== EMAIL_ADMIN_MANUT)
+        const relUpdate = {
+          ultimoEnvio: ultimoEnvioMantendoAceitePendente(
+            rel,
+            { data: now, destinatario: sucessoDests[0], destinatarios: sucessoDests },
+            clientDests.length > 0,
+          ),
+        }
         if (clientDests.length > 0) {
           relUpdate.enviadoParaCliente = { data: now, email: clientDests[0], emails: clientDests }
         }
