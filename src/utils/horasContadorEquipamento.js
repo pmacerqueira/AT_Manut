@@ -65,6 +65,21 @@ export function horasContadorParaRelatorio(maquina, manutencao, form, relatorio 
  * @param {{ excluirManutencaoId?: string|number|null, getRelatorioByManutencao?: (id: string) => object|null }} [opts]
  * @returns {{ horas: number, data: string, manutencaoId: string }|null}
  */
+/**
+ * Corrigir uma visita antiga não pode recuar o contador da ficha.
+ * Só a visita concluída mais recente (ou uma sem visita posterior) actualiza a ficha.
+ */
+export function podeActualizarContadorDaFicha(manutencoes, maquinaId, manutencaoId, dataVisita) {
+  const data = String(dataVisita || '').slice(0, 10)
+  if (!data || maquinaId == null || maquinaId === '') return false
+  return !(manutencoes || []).some((mt) => {
+    if (String(mt.maquinaId) !== String(maquinaId)) return false
+    if (mt.status !== 'concluida') return false
+    if (manutencaoId != null && String(mt.id) === String(manutencaoId)) return false
+    return String(mt.data || '').slice(0, 10) > data
+  })
+}
+
 export function horasContadorManutencaoAnterior(manutencoes, maquinaId, opts = {}) {
   const { excluirManutencaoId = null, getRelatorioByManutencao = null } = opts
   if (maquinaId == null || maquinaId === '') return null

@@ -281,7 +281,7 @@
 .assinatura-canvas {
   width: 100%;
   max-width: 500px;
-  height: clamp(120px, 18vh, 160px);
+  height: 150px;
   border: 1.5px solid var(--color-border);
   border-radius: 0.5rem;
   display: block;

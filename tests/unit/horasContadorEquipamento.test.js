@@ -4,6 +4,7 @@ import {
   horasContadorParaRelatorio,
   horasContadorManutencaoAnterior,
   parseHorasContadorForm,
+  podeActualizarContadorDaFicha,
 } from '../../src/utils/horasContadorEquipamento.js'
 
 describe('horasContadorEquipamento', () => {
@@ -47,5 +48,22 @@ describe('horasContadorEquipamento', () => {
 
   it('horasContadorManutencaoAnterior devolve null sem histórico', () => {
     assert.equal(horasContadorManutencaoAnterior([], 'mq1'), null)
+  })
+
+  it('corrigir uma visita antiga não actualiza o contador da ficha', () => {
+    const manutencoes = [
+      { id: 'antiga', maquinaId: 'mq1', status: 'concluida', data: '2026-06-01' },
+      { id: 'recente', maquinaId: 'mq1', status: 'concluida', data: '2026-12-01' },
+    ]
+    assert.equal(podeActualizarContadorDaFicha(manutencoes, 'mq1', 'antiga', '2026-06-01'), false)
+    assert.equal(podeActualizarContadorDaFicha(manutencoes, 'mq1', 'recente', '2026-12-01'), true)
+  })
+
+  it('horasContadorParaRelatorio sem ficha lê a leitura desta visita', () => {
+    assert.equal(
+      horasContadorParaRelatorio(null, { horasServico: 80 }, null, { horasLeituraContador: 40 }),
+      40,
+    )
+    assert.equal(horasContadorParaRelatorio(null, { horasServico: 80 }, null, {}), 80)
   })
 })

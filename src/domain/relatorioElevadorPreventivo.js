@@ -425,6 +425,19 @@ export function mensagemFotosEquipamento(fotos, fotoChapa) {
   return TEXTO_FOTOS_EQUIPAMENTO
 }
 
+/**
+ * Junta as fotos já gravadas com as novas.
+ * Se a lista passar do máximo, saem as mais antigas da base. As novas ficam.
+ */
+export function juntarFotosSemCortarNovas(guardadas, locais, max = 6) {
+  const base = (Array.isArray(guardadas) ? guardadas : []).filter(Boolean)
+  const novas = (Array.isArray(locais) ? locais : []).filter(f => f && !base.includes(f))
+  if (novas.length === 0) return base.slice(0, max)
+  const limite = Math.max(max, novas.length)
+  const excesso = Math.max(0, base.length + novas.length - limite)
+  return [...base.slice(excesso), ...novas]
+}
+
 /** A chapa fica na primeira posição das fotos do relatório, sem repetir. */
 export function fotosComChapa(fotos, fotoChapa, max = 6) {
   const lista = (Array.isArray(fotos) ? fotos : []).filter(Boolean)

@@ -5,7 +5,7 @@ import { useAuth } from '../context/AuthContext'
 import { logger } from '../utils/logger'
 import SignaturePad from './SignaturePad'
 import { PenLine, X, Bookmark, Upload, Mail } from 'lucide-react'
-import { formatDataAzores } from '../utils/datasAzores'
+import { formatDataAzores, getHojeAzores } from '../utils/datasAzores'
 import { resolveDeclaracaoClienteForMaquina } from '../constants/relatorio'
 
 const MAX_ASSINATURA_UPLOAD_BYTES = 2.5 * 1024 * 1024
@@ -113,9 +113,8 @@ export default function RecolherAssinaturaModal({ isOpen, onClose, onGuardada, o
     }
     setAGravar(true)
     try {
-      const dataAssinatura = manutencao.data
-        ? `${manutencao.data}T12:00:00.000Z`
-        : (rel?.dataCriacao ?? new Date().toISOString())
+      const diaExecucao = String(rel?.dataCriacao || rel?.dataAssinatura || '').slice(0, 10) || getHojeAzores()
+      const dataAssinatura = `${diaExecucao}T12:00:00.000Z`
 
       const payload = {
         assinadoPeloCliente: true,
@@ -143,7 +142,11 @@ export default function RecolherAssinaturaModal({ isOpen, onClose, onGuardada, o
           { manutencaoId: manutencao.id, nomeAssinante: nomeAssinante.trim() }
         )
       }
-      if (envio && typeof envio.then === 'function') await envio
+      const gravacao = envio && typeof envio.then === 'function' ? await envio : { uploaded: true }
+      if (gravacao && gravacao.uploaded === false) {
+        showToast('Assinatura guardada neste telemóvel. Sincronize os dados antes de enviar o relatório.', 'warning', 7000)
+        return
+      }
 
       onGuardada?.(nomeAssinante.trim())
       setProntaParaEnvio(true)
@@ -174,15 +177,15 @@ export default function RecolherAssinaturaModal({ isOpen, onClose, onGuardada, o
 
         <div className="recolher-resumo">
           {rel?.numeroRelatorio && <p className="recolher-info"><strong>Relatório:</strong> {rel.numeroRelatorio}</p>}
-          <p className="recolher-info"><strong>Data da manutenção:</strong> {formatDataAzores(manutencao.data)}</p>
+          <p className="recolher-info"><strong>Data de agendamento:</strong> {formatDataAzores(manutencao.data)}</p>
           <p className="recolher-info"><strong>Equipamento:</strong> {desc}</p>
           {cliente && <p className="recolher-info"><strong>Cliente:</strong> {cliente.nome}</p>}
           {(rel?.tecnico || manutencao.tecnico) && <p className="recolher-info"><strong>Técnico:</strong> {rel?.tecnico || manutencao.tecnico}</p>}
         </div>
 
         <div className="recolher-data-aviso">
-          Data de assinatura: <strong>{formatDataAzores(manutencao.data)}</strong>
-          <span className="recolher-data-hint">(bloqueada — corresponde à data da manutenção)</span>
+          Data de assinatura: <strong>{formatDataAzores(String(rel?.dataCriacao || rel?.dataAssinatura || '').slice(0, 10) || getHojeAzores())}</strong>
+          <span className="recolher-data-hint">(bloqueada — corresponde à data de execução)</span>
         </div>
 
         <div className="declaracao-assinatura-box">

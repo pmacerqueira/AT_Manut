@@ -12,7 +12,7 @@
 .signature-canvas {
   display: block;
   width: 100%;
-  height: clamp(120px, 18vh, 180px);
+  height: 150px;
   cursor: crosshair;
   touch-action: none;
 }

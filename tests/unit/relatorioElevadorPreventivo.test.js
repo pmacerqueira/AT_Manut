@@ -27,6 +27,7 @@ import {
   respostaOperacao,
   contextoEmissaoFromForm,
   fotosComChapa,
+  juntarFotosSemCortarNovas,
   mensagemFotoChapa,
   mensagemFotosEquipamento,
   TEXTO_FOTOS_EQUIPAMENTO,
@@ -455,6 +456,12 @@ describe('relatorio elevador preventivo', () => {
     const soAntiga = maquinaIdsComRetiradaPendente([relatorios[0]], manutencoes)
     assert.equal(soAntiga.has('maq-a'), true)
     assert.equal(soAntiga.has('maq-b'), false)
+  })
+
+  it('fotos novas não são cortadas quando a base ainda enche o máximo', () => {
+    const base = ['a', 'b', 'c', 'd', 'e', 'f']
+    assert.deepEqual(juntarFotosSemCortarNovas(base, ['e', 'nova'], 6), ['b', 'c', 'd', 'e', 'f', 'nova'])
+    assert.deepEqual(juntarFotosSemCortarNovas(null, ['nova'], 6), ['nova'])
   })
 
   it('aditamento não reutiliza o número original', () => {
