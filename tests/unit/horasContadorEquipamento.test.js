@@ -59,6 +59,19 @@ describe('horasContadorEquipamento', () => {
     assert.equal(podeActualizarContadorDaFicha(manutencoes, 'mq1', 'recente', '2026-12-01'), true)
   })
 
+  it('a data de execução do relatório pesa mais do que o agendamento', () => {
+    const manutencoes = [
+      { id: 'antiga', maquinaId: 'mq1', status: 'concluida', data: '2026-06-01' },
+      { id: 'recente', maquinaId: 'mq1', status: 'concluida', data: '2026-05-01' },
+    ]
+    const rels = {
+      recente: { dataCriacao: '2026-12-18T00:30:00.000Z' },
+    }
+    const getRel = (id) => rels[id] ?? null
+    assert.equal(podeActualizarContadorDaFicha(manutencoes, 'mq1', 'antiga', '2026-06-01', getRel), false)
+    assert.equal(podeActualizarContadorDaFicha(manutencoes, 'mq1', 'recente', '2026-12-17', getRel), true)
+  })
+
   it('horasContadorParaRelatorio sem ficha lê a leitura desta visita', () => {
     assert.equal(
       horasContadorParaRelatorio(null, { horasServico: 80 }, null, { horasLeituraContador: 40 }),

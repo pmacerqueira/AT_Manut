@@ -5,7 +5,7 @@ import { useAuth } from '../context/AuthContext'
 import { logger } from '../utils/logger'
 import SignaturePad from './SignaturePad'
 import { PenLine, X, Bookmark, Upload, Mail } from 'lucide-react'
-import { formatDataAzores, getHojeAzores } from '../utils/datasAzores'
+import { diaCalendarioAzores, formatDataAzores, getHojeAzores } from '../utils/datasAzores'
 import { resolveDeclaracaoClienteForMaquina } from '../constants/relatorio'
 
 const MAX_ASSINATURA_UPLOAD_BYTES = 2.5 * 1024 * 1024
@@ -77,6 +77,7 @@ export default function RecolherAssinaturaModal({ isOpen, onClose, onGuardada, o
         showToast('Ficheiro de imagem inválido.', 'warning')
         return
       }
+      setAssinaturaDigital(dataUrl)
       setPadInitialOverride(dataUrl)
       setKey(k => k + 1)
       logger.action('RecolherAssinaturaModal', 'uploadAssinaturaImagem',
@@ -113,7 +114,7 @@ export default function RecolherAssinaturaModal({ isOpen, onClose, onGuardada, o
     }
     setAGravar(true)
     try {
-      const diaExecucao = String(rel?.dataCriacao || rel?.dataAssinatura || '').slice(0, 10) || getHojeAzores()
+      const diaExecucao = diaCalendarioAzores(rel?.dataCriacao) || diaCalendarioAzores(rel?.dataAssinatura) || getHojeAzores()
       const dataAssinatura = `${diaExecucao}T12:00:00.000Z`
 
       const payload = {
@@ -144,7 +145,11 @@ export default function RecolherAssinaturaModal({ isOpen, onClose, onGuardada, o
       }
       const gravacao = envio && typeof envio.then === 'function' ? await envio : { uploaded: true }
       if (gravacao && gravacao.uploaded === false) {
-        showToast('Assinatura guardada neste telemóvel. Sincronize os dados antes de enviar o relatório.', 'warning', 7000)
+        if (gravacao.queued) {
+          showToast('Assinatura guardada neste telemóvel. Sincronize os dados antes de enviar o relatório.', 'warning', 7000)
+        } else {
+          setErro('A assinatura não ficou gravada no servidor. Tente novamente.')
+        }
         return
       }
 
@@ -184,7 +189,7 @@ export default function RecolherAssinaturaModal({ isOpen, onClose, onGuardada, o
         </div>
 
         <div className="recolher-data-aviso">
-          Data de assinatura: <strong>{formatDataAzores(String(rel?.dataCriacao || rel?.dataAssinatura || '').slice(0, 10) || getHojeAzores())}</strong>
+          Data de assinatura: <strong>{formatDataAzores(diaCalendarioAzores(rel?.dataCriacao) || diaCalendarioAzores(rel?.dataAssinatura) || getHojeAzores())}</strong>
           <span className="recolher-data-hint">(bloqueada — corresponde à data de execução)</span>
         </div>
 

@@ -2,6 +2,17 @@
  * Contador único de horas na UX: leitura acumulada no equipamento (compressores / contador).
  * Na BD mantemos `horas_servico_*` e `horas_totais_*` espelhados na gravação para compatibilidade.
  */
+import { diaCalendarioAzores } from './datasAzores.js'
+
+/**
+ * Dia da visita para comparar o contador: execução no relatório, senão a data da manutenção.
+ * A data da manutenção pode continuar a ser a do agendamento quando o relatório ainda não foi enviado.
+ */
+export function diaVisitaParaContador(manutencao, relatorio) {
+  return diaCalendarioAzores(relatorio?.dataCriacao)
+    || diaCalendarioAzores(relatorio?.dataAssinatura)
+    || String(manutencao?.data || '').slice(0, 10)
+}
 
 /** Inteiro ≥0 a partir de um valor bruto, ou null. */
 function parseHorasNumeroBruto(raw) {
@@ -69,14 +80,15 @@ export function horasContadorParaRelatorio(maquina, manutencao, form, relatorio 
  * Corrigir uma visita antiga não pode recuar o contador da ficha.
  * Só a visita concluída mais recente (ou uma sem visita posterior) actualiza a ficha.
  */
-export function podeActualizarContadorDaFicha(manutencoes, maquinaId, manutencaoId, dataVisita) {
-  const data = String(dataVisita || '').slice(0, 10)
+export function podeActualizarContadorDaFicha(manutencoes, maquinaId, manutencaoId, dataVisita, getRelatorioByManutencao = null) {
+  const data = diaCalendarioAzores(dataVisita) || String(dataVisita || '').slice(0, 10)
   if (!data || maquinaId == null || maquinaId === '') return false
+  const relDe = typeof getRelatorioByManutencao === 'function' ? getRelatorioByManutencao : () => null
   return !(manutencoes || []).some((mt) => {
     if (String(mt.maquinaId) !== String(maquinaId)) return false
     if (mt.status !== 'concluida') return false
     if (manutencaoId != null && String(mt.id) === String(manutencaoId)) return false
-    return String(mt.data || '').slice(0, 10) > data
+    return diaVisitaParaContador(mt, relDe(mt.id)) > data
   })
 }
 
