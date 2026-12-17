@@ -217,6 +217,8 @@ export default function ExecutarManutencaoModal({ isOpen, onClose, manutencao, m
   /** Evita repetir bootstrap do formulário para o mesmo `manutencaoAtual.id`. */
   const bootstrappedIdRef = useRef(null)
   const hidrateFalhouRef = useRef(null)
+  const abertoRef = useRef(false)
+  abertoRef.current = isOpen
   /** Re-bootstrap quando o relatório (checklist gravada) aparece ou muda no estado. */
   const bootstrapRelSigRef = useRef('')
   const modalRef = useRef(null)
@@ -1913,8 +1915,12 @@ export default function ExecutarManutencaoModal({ isOpen, onClose, manutencao, m
     gravar(true)
   }
 
-  const handleAdminEditSave = () => {
+  const handleAdminEditSave = async () => {
     if (!manutencaoAtual || !maq || !rel) return
+    if (fotoCarregando) {
+      avisarBloqueio('Espere que a fotografia termine de ser preparada antes de gravar.')
+      return
+    }
     setErroChecklist('')
     setErroAssinatura('')
     if (!form.tecnico) {
@@ -1973,18 +1979,31 @@ export default function ExecutarManutencaoModal({ isOpen, onClose, manutencao, m
       avisarBloqueio(msgNotasAdmin)
       return
     }
-    // Corrigir um relatório já feito não volta a exigir a foto da chapa.
-    const msgFotosAdmin = mensagemFotosEquipamento(fotos, form.fotoChapa)
-    if (msgFotosAdmin) {
-      avisarBloqueio(msgFotosAdmin)
-      return
-    }
-    if (temContadorHoras) {
-      const hs = String(form.horasServico).trim()
-      if (hs === '' || Number.isNaN(Number(hs)) || Number(hs) < 0) {
-        avisarBloqueio('Indique as horas no contador (acumuladas) do equipamento.')
+    // Corrigir um relatório já gravado não volta a exigir foto da chapa,
+    // foto do equipamento/local nem leitura do contador. Essas exigências
+    // ficam na primeira execução (validateStep e gravar).
+
+    let fotosParaGuardar = fotos
+    if (rel.listaSemAnexos) {
+      showGlobalLoading()
+      let full = null
+      try {
+        full = await garantirRelatorioCompleto(rel)
+      } finally {
+        hideGlobalLoading()
+      }
+      if (!abertoRef.current) return
+      if (!full?.id) {
+        avisarBloqueio('As fotografias deste relatório ainda não carregaram. Feche e volte a abrir antes de gravar, para não as apagar.')
         return
       }
+      const guardadas = (Array.isArray(full.fotos) ? full.fotos : []).filter(Boolean)
+      const locais = (Array.isArray(fotos) ? fotos : []).filter(Boolean)
+      const juntas = [...guardadas]
+      for (const f of locais) {
+        if (!juntas.includes(f)) juntas.push(f)
+      }
+      fotosParaGuardar = juntas
     }
 
     const relJaNoCliente = isRelatorioEnviadoAoCliente(rel)
@@ -2011,7 +2030,7 @@ export default function ExecutarManutencaoModal({ isOpen, onClose, manutencao, m
           ),
         }),
         notas: form.notas.slice(0, 300),
-        fotos: fotosComChapa(fotos, form.fotoChapa, MAX_FOTOS),
+        fotos: fotosComChapa(fotosParaGuardar, form.fotoChapa, MAX_FOTOS),
         tecnico: form.tecnico,
         nomeAssinante: '',
         assinadoPeloCliente: false,
@@ -2043,7 +2062,7 @@ export default function ExecutarManutencaoModal({ isOpen, onClose, manutencao, m
           : null,
       }),
       notas: form.notas.slice(0, 300),
-      fotos: fotosComChapa(fotos, form.fotoChapa, MAX_FOTOS),
+      fotos: fotosComChapa(fotosParaGuardar, form.fotoChapa, MAX_FOTOS),
       tecnico: form.tecnico,
       nomeAssinante: form.nomeAssinante.trim(),
     }
@@ -2594,8 +2613,9 @@ export default function ExecutarManutencaoModal({ isOpen, onClose, manutencao, m
                     value={form.horasServico}
                     onChange={e => setForm(f => ({ ...f, horasServico: e.target.value }))}
                     horasAnterior={horasReferenciaManutencaoAnterior}
-                    hint="Uma única leitura do equipamento; actualiza a intervenção e a ficha ao guardar."
+                    hint="Opcional ao corrigir. Se preencher, actualiza a intervenção e a ficha ao guardar."
                     placeholder="Ex: 6000"
+                    required={false}
                   />
                 </div>
               )}
@@ -2805,7 +2825,7 @@ export default function ExecutarManutencaoModal({ isOpen, onClose, manutencao, m
             confirmacaoPendente={confirmacaoPendente}
             setConfirmacaoPendente={setConfirmacaoPendente}
             onConfirmAdvance={() => { setConfirmacaoPendente(null); setStep(W.tec) }}
-            exigeFotoEquipamento
+            exigeFotoEquipamento={!isCorrectionMode}
             erroChecklist={step === W.fotos || isCorrectionMode ? erroChecklist : ''}
           />
 

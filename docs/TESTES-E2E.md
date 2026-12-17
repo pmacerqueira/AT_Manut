@@ -1,6 +1,6 @@
 # AT_Manut — Suite de Testes E2E (Playwright)
 
-**Contagem canónica:** `npx playwright test tests/e2e/ --list` — na data da última revisão: **454 testes** em **21 ficheiros** (specs numerados `01–17`, `19`, `20`, `21` + `99-responsive-smoke.spec.js`).
+**Contagem canónica:** `npx playwright test tests/e2e/ --list` — na data da última revisão: **457 testes** em **21 ficheiros** (specs numerados `01–17`, `19`, `20`, `21` + `99-responsive-smoke.spec.js`).
 > Última revisão: 2026-10-16 — v1.17.37
 
 ---
@@ -28,8 +28,9 @@
 | `17-reparacoes-avancado.spec.js` | 69 | Reparações avançado: permissões, fotos, email, mobile, offline, estados vazios, peças |
 | `19-domain-agenda.spec.js` | 2 | Cascata delete concluída (B4); recálculo pós-execução persiste API (B5) |
 | `20-elevador-responsivo.spec.js` | 1 | Painel da visita do elevador em telemóvel (390 px) e tablet (768 px): botões, moldura de segurança, pergunta de correção, função de quem recebe, sem transbordo |
+| `21-correcao-relatorio.spec.js` | 4 | Corrigir relatório por enviar: email aceite, janela de assinatura, gravar sem foto nem horas, não apagar fotos por carregar |
 | `99-responsive-smoke.spec.js` | 5 | Smoke responsivo (mobile / tablet): barra inferior, cartões, calendário |
-| **Total** | **453** | **20 ficheiros** |
+| **Total** | **457** | **21 ficheiros** |
 
 > **Specs 01–09** (139 testes): núcleo da aplicação.
 > **Specs 10–11** (88 testes): alertas, QR, histórico (v1.5–v1.6).

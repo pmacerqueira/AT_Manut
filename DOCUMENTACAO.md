@@ -39,7 +39,7 @@ Aplicação web PWA para gestão de manutenções preventivas e reparações de 
 | Sanitização HTML | DOMPurify |
 | Email / PDF (servidor) | PHP no cPanel — `servidor-cpanel/send-email.php` |
 | Alertas automáticos | PHP cron — `servidor-cpanel/cron-alertas.php` (diário às 08:00) |
-| Testes | Playwright E2E — ver `docs/TESTES-E2E.md` (454 testes listados em 21 ficheiros) · Unitários: `npm run test:unit` (211 testes) |
+| Testes | Playwright E2E — ver `docs/TESTES-E2E.md` (457 testes listados em 21 ficheiros) · Unitários: `npm run test:unit` (211 testes) |
 | Imagens | sharp (`scripts/optimize-images.js`, executado em `prebuild`) + compressão JPEG no browser (`comprimirImagemRelatorio.js`) para fotos de relatórios e equipamento |
 
 ---
@@ -170,7 +170,7 @@ c:\Cursor_Projetos\NAVEL\AT_Manut\
 │   └── MIGRACAO_MYSQL.md
 │
 ├── tests/
-│   ├── e2e/                            # Playwright — ver docs/TESTES-E2E.md (454 testes · 21 ficheiros)
+│   ├── e2e/                            # Playwright — ver docs/TESTES-E2E.md (457 testes · 21 ficheiros)
 │   └── unit/                           # Node test runner — npm run test:unit (211 testes)
 │
 ├── scripts/
