@@ -63,11 +63,14 @@ export function createReparacoesHandlers(deps) {
     logger.action('DataContext', 'addRelatorioReparacao',
       `Relatório de reparação criado: ${numeroRelatorio}`,
       { id: novo.id, reparacaoId: r.reparacaoId, assinado: novo.assinadoPeloCliente })
-    import('../../services/apiService').then(({ apiRelatoriosReparacao }) =>
-      persist(() => apiRelatoriosReparacao.create(novo),
-        { resource: 'relatoriosReparacao', action: 'create', data: novo }),
+    const envio = persist(
+      async () => {
+        const { apiRelatoriosReparacao } = await import('../../services/apiService')
+        await apiRelatoriosReparacao.create(novo)
+      },
+      { resource: 'relatoriosReparacao', action: 'create', data: novo },
     )
-    return { id: novo.id, numeroRelatorio }
+    return { id: novo.id, numeroRelatorio, envio }
   }
 
   const updateRelatorioReparacao = (id, data) => {
@@ -76,9 +79,12 @@ export function createReparacoesHandlers(deps) {
     logger.action('DataContext', 'updateRelatorioReparacao',
       `Relatório de reparação ${id} actualizado (${tipo})`,
       { id, assinado: data.assinadoPeloCliente ?? false })
-    import('../../services/apiService').then(({ apiRelatoriosReparacao }) =>
-      persist(() => apiRelatoriosReparacao.update(id, data),
-        { resource: 'relatoriosReparacao', action: 'update', id, data }),
+    return persist(
+      async () => {
+        const { apiRelatoriosReparacao } = await import('../../services/apiService')
+        await apiRelatoriosReparacao.update(id, data)
+      },
+      { resource: 'relatoriosReparacao', action: 'update', id, data },
     )
   }
 

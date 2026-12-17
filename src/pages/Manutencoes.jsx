@@ -34,7 +34,7 @@ import { getFeriadosAno, isFimDeSemana, isFeriado } from '../utils/diasUteis'
 import { buildRelatorioManutencaoPdfArgs, buildRelatorioManutencaoEmailArgs } from '../utils/relatorioManutencaoPayload'
 import { enviarRelatorioEmail } from '../services/emailService'
 import { logger } from '../utils/logger'
-import { parseHorasContadorForm } from '../utils/horasContadorEquipamento'
+import { parseHorasContadorForm, podeActualizarContadorDaFicha } from '../utils/horasContadorEquipamento'
 import { STORAGE } from '../config/storageKeys'
 import ContentLoader from '../components/ContentLoader'
 import AgendaCompletaRefreshButton from '../components/AgendaCompletaRefreshButton'
@@ -411,7 +411,8 @@ export default function Manutencoes() {
       updateMaqData.ultimaManutencaoData = form.data
       if (temContadorHoras(maq?.subcategoriaId) && form.horasServico !== '') {
         const h = parseHorasContadorForm(form.horasServico)
-        if (h != null) {
+        const dataVisita = (form.dataExecucao || form.data || '').slice(0, 10)
+        if (h != null && (modal !== 'edit' || podeActualizarContadorDaFicha(manutencoes, mId, form.id, dataVisita))) {
           updateMaqData.horasServicoAcumuladas = h
           updateMaqData.horasTotaisAcumuladas = h
         }

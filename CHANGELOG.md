@@ -9,6 +9,22 @@ Política de continuidade:
 
 ---
 
+## [1.17.53] — 2026-12-17 — Revisão do envio e da assinatura
+
+### Correcções
+- **Enviar ao gravar:** o email da manutenção leva o id do relatório, como a reparação, para o servidor usar a assinatura e as fotos já gravadas. A reparação espera que a gravação chegue ao servidor antes de enviar.
+- **Data da assinatura:** fica a data de execução, não a data em que a visita estava agendada.
+- **Telemóvel:** o quadro da assinatura deixa de mudar de altura e de apagar o traço. Não grava um quadro vazio nem repõe a assinatura antiga.
+- **Contador de horas:** corrigir uma visita antiga grava a leitura dessa visita e não recua as horas da ficha do equipamento.
+- **Logótipo WebP:** o logótipo da marca entra no PDF. Os logótipos novos ficam em PNG.
+- **Email:** um nome sem imagem de assinatura na base não cancela o envio. No reenvio, as fotos do corpo do email são miniaturas. O pedido de recibo de entrega e de leitura vai para comercial@navel.pt.
+- **Corrigir o relatório:** se as fotos da base ainda não carregaram, as fotos novas ficam no ecrã e a assinatura já gravada não é apagada.
+
+### Qualidade
+- **222 testes unitários.**
+
+---
+
 ## [1.17.52] — 2026-12-17 — O envio do relatório deixa de falhar
 
 ### Correcções

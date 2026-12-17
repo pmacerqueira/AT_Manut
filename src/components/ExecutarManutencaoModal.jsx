@@ -41,7 +41,9 @@ import {
   horasContadorNaFicha,
   horasContadorNaManutencao,
   horasContadorManutencaoAnterior,
+  horasContadorParaRelatorio,
   parseHorasContadorForm,
+  podeActualizarContadorDaFicha,
 } from '../utils/horasContadorEquipamento.js'
 import { normEntityId } from '../utils/frotaReportHelpers'
 import {
@@ -80,6 +82,7 @@ import {
   fornecidoMontadoDoForm,
   fundamentoInaplicavel,
   fotosComChapa,
+  juntarFotosSemCortarNovas,
   mensagemComunicacaoUrgente,
   mensagemCorrecaoRelevante,
   mensagemFotoChapa,
@@ -210,6 +213,7 @@ export default function ExecutarManutencaoModal({ isOpen, onClose, manutencao, m
   const navigate = useNavigate()
   const canvasRef   = useRef(null)
   const drawingRef  = useRef(false)
+  const tracoNestaSessaoRef = useRef(false)
   const lastPosRef  = useRef({ x: 0, y: 0 })
   const fotoInputRef = useRef(null)
   const fotoCameraRef = useRef(null)
@@ -531,7 +535,10 @@ export default function ExecutarManutencaoModal({ isOpen, onClose, manutencao, m
       nomeContactoCliente: cli?.nomeContacto ?? '',
     })
     const nomePreenchido = assinanteResolvido.nomeAssinante || cli?.nomeContacto || ''
-    const horasIniciaisUnificadas = horasNaManutAberta ?? horasNaFicha
+    const horasDestaVisita = horasContadorParaRelatorio(null, m, null, existingRel)
+    const horasIniciaisUnificadas = isCorrectionMode
+      ? horasDestaVisita
+      : (horasNaManutAberta ?? horasNaFicha)
     const nextFotos = existingRel?.fotos ?? []
     const nextForm = {
       checklistRespostas,
@@ -567,11 +574,17 @@ export default function ExecutarManutencaoModal({ isOpen, onClose, manutencao, m
       comunicacaoUrgenteNota: emissaoDoRelatorio(existingRel)?.comunicacaoUrgenteNota || '',
     }
     setForm(nextForm)
-    setFotos(nextFotos)
+    setFotos(prev => {
+      const base = (nextFotos || []).filter(Boolean)
+      const extra = (prev || []).filter(f => f && !base.includes(f))
+      return extra.length ? [...base, ...extra] : base
+    })
     setErroChecklist('')
     setErroAssinatura('')
-    setAssinaturaFeita(false)
-    setSignatureClearedByUser(false)
+    if (!tracoNestaSessaoRef.current) {
+      setAssinaturaFeita(false)
+      setSignatureClearedByUser(false)
+    }
     const clienteEmail = (cli?.email ?? '').trim()
     const emailInicial = lerEmailDestinatarioAceite(existingRel) || clienteEmail
     setEmailDestinatario(emailInicial)
@@ -624,7 +637,7 @@ export default function ExecutarManutencaoModal({ isOpen, onClose, manutencao, m
 
     requestAnimationFrame(() => {
       const canvas = canvasRef.current
-      if (!canvas) return
+      if (!canvas || tracoNestaSessaoRef.current) return
       const ctx = canvas.getContext('2d')
       ctx.clearRect(0, 0, canvas.width, canvas.height)
       // Prioridade: assinatura já guardada no relatório (edição antes de enviar ao cliente);
@@ -850,6 +863,7 @@ export default function ExecutarManutencaoModal({ isOpen, onClose, manutencao, m
     ctx.lineJoin = 'round'
     ctx.stroke()
     lastPosRef.current = pos
+    tracoNestaSessaoRef.current = true
     setAssinaturaFeita(true)
   }, [getPos])
 
@@ -861,6 +875,7 @@ export default function ExecutarManutencaoModal({ isOpen, onClose, manutencao, m
   const limparAssinatura = useCallback(() => {
     const canvas = canvasRef.current
     if (canvas) canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height)
+    tracoNestaSessaoRef.current = false
     setAssinaturaFeita(false)
     setSignatureClearedByUser(true)
   }, [])
@@ -1734,8 +1749,15 @@ export default function ExecutarManutencaoModal({ isOpen, onClose, manutencao, m
     if (temContadorHoras) {
       const hCont = parseHorasContadorForm(form.horasServico)
       if (hCont != null) {
-        updateMaqData.horasServicoAcumuladas = hCont
-        updateMaqData.horasTotaisAcumuladas = hCont
+        const horasFicha = horasContadorNaFicha(maq)
+        const visitaAntiga = isHistoricoPassado && (
+          !podeActualizarContadorDaFicha(manutencoes, maq.id, manutencaoAtual.id, hoje)
+          || (horasFicha != null && hCont < horasFicha)
+        )
+        if (!visitaAntiga) {
+          updateMaqData.horasServicoAcumuladas = hCont
+          updateMaqData.horasTotaisAcumuladas = hCont
+        }
       }
     }
     // Avançar posição no ciclo A/B/C/D — KAESER parafuso (± secador), periódica
@@ -1886,7 +1908,12 @@ export default function ExecutarManutencaoModal({ isOpen, onClose, manutencao, m
 
     setConclusaoVariant('email_enviando')
     showToast('Dados gravados. A enviar email ao cliente…', 'info', 3500)
-    const relAtualizado = { ...relPayload, manutencaoId: manutencaoAtual.id, numeroRelatorio: numeroRelatorioFinal }
+    const relAtualizado = {
+      ...relPayload,
+      id: relIdFinal,
+      manutencaoId: manutencaoAtual.id,
+      numeroRelatorio: numeroRelatorioFinal,
+    }
     enviarEmail(relAtualizado, { ...manutencaoAtual, status: 'concluida', data: hoje, tecnico: form.tecnico })
       .then((resultado) => {
         setConclusaoVariant(resultado?.ok ? 'email_enviado' : 'email_falhou')
@@ -1984,6 +2011,7 @@ export default function ExecutarManutencaoModal({ isOpen, onClose, manutencao, m
     // ficam na primeira execução (validateStep e gravar).
 
     let fotosParaGuardar = fotos
+    let gravarFotos = true
     if (rel.listaSemAnexos) {
       showGlobalLoading()
       let full = null
@@ -1993,17 +2021,17 @@ export default function ExecutarManutencaoModal({ isOpen, onClose, manutencao, m
         hideGlobalLoading()
       }
       if (!abertoRef.current) return
-      if (!full?.id) {
-        avisarBloqueio('As fotografias deste relatório ainda não carregaram. Feche e volte a abrir antes de gravar, para não as apagar.')
-        return
+      const basePronta = !!full?.id && full.listaSemAnexos !== true && Array.isArray(full.fotos)
+      const locais = fotosComChapa(fotos, form.fotoChapa, 99).filter(Boolean)
+      if (!basePronta) {
+        if (locais.length > 0) {
+          avisarBloqueio('As fotografias já gravadas ainda não carregaram. As fotografias novas mantêm-se neste ecrã e a assinatura não foi alterada.')
+          return
+        }
+        gravarFotos = false
+      } else {
+        fotosParaGuardar = juntarFotosSemCortarNovas(full.fotos, locais, MAX_FOTOS)
       }
-      const guardadas = (Array.isArray(full.fotos) ? full.fotos : []).filter(Boolean)
-      const locais = (Array.isArray(fotos) ? fotos : []).filter(Boolean)
-      const juntas = [...guardadas]
-      for (const f of locais) {
-        if (!juntas.includes(f)) juntas.push(f)
-      }
-      fotosParaGuardar = juntas
     }
 
     const relJaNoCliente = isRelatorioEnviadoAoCliente(rel)
@@ -2030,7 +2058,7 @@ export default function ExecutarManutencaoModal({ isOpen, onClose, manutencao, m
           ),
         }),
         notas: form.notas.slice(0, 300),
-        fotos: fotosComChapa(fotosParaGuardar, form.fotoChapa, MAX_FOTOS),
+        ...(gravarFotos ? { fotos: fotosParaGuardar } : {}),
         tecnico: form.tecnico,
         nomeAssinante: '',
         assinadoPeloCliente: false,
@@ -2062,9 +2090,13 @@ export default function ExecutarManutencaoModal({ isOpen, onClose, manutencao, m
           : null,
       }),
       notas: form.notas.slice(0, 300),
-      fotos: fotosComChapa(fotosParaGuardar, form.fotoChapa, MAX_FOTOS),
       tecnico: form.tecnico,
       nomeAssinante: form.nomeAssinante.trim(),
+    }
+    if (gravarFotos) {
+      relPayload.fotos = rel.listaSemAnexos
+        ? fotosParaGuardar
+        : fotosComChapa(fotos, form.fotoChapa, MAX_FOTOS)
     }
     if (gravarEmailCorrecao) relPayload.ultimoEnvio = decisaoEmailCorrecao.ultimoEnvio
     if (isKaeserPeriodicExec) {
@@ -2152,7 +2184,7 @@ export default function ExecutarManutencaoModal({ isOpen, onClose, manutencao, m
       manutPayload.horasTotais = hContadorAdmin
     }
     updateManutencao(manutencaoAtual.id, manutPayload)
-    if (hContadorAdmin != null) {
+    if (hContadorAdmin != null && podeActualizarContadorDaFicha(manutencoes, maq.id, manutencaoAtual.id, execNova)) {
       updateMaquina(maq.id, { horasServicoAcumuladas: hContadorAdmin, horasTotaisAcumuladas: hContadorAdmin })
     }
 

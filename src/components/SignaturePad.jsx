@@ -10,6 +10,8 @@ import './SignaturePad.css'
  */
 export default function SignaturePad({ onChange, disabled, initialImage }) {
   const canvasRef = useRef(null)
+  const drawingRef = useRef(false)
+  const hasInkRef = useRef(false)
   const [isDrawing, setIsDrawing] = useState(false)
   const [locked, setLocked] = useState(false)
   const [hasSigned, setHasSigned] = useState(false)
@@ -27,6 +29,17 @@ export default function SignaturePad({ onChange, disabled, initialImage }) {
     return { x: (clientX - rect.left) * scaleX, y: (clientY - rect.top) * scaleY }
   }, [])
 
+  const canvasTemTinta = useCallback((canvas) => {
+    if (!canvas) return false
+    const ctx = canvas.getContext('2d', { willReadFrequently: true })
+    if (!ctx) return false
+    const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height)
+    for (let i = 3; i < data.length; i += 16) {
+      if (data[i] !== 0) return true
+    }
+    return false
+  }, [])
+
   const startDraw = useCallback((e) => {
     e.preventDefault()
     if (disabled || locked) return
@@ -36,12 +49,13 @@ export default function SignaturePad({ onChange, disabled, initialImage }) {
     if (!ctx) return
     ctx.beginPath()
     ctx.moveTo(pt.x, pt.y)
+    drawingRef.current = true
     setIsDrawing(true)
   }, [disabled, locked, getPoint])
 
   const draw = useCallback((e) => {
     e.preventDefault()
-    if (!isDrawing || disabled || locked) return
+    if (!drawingRef.current || disabled || locked) return
     const pt = getPoint(e)
     if (!pt) return
     const ctx = canvasRef.current?.getContext('2d')
@@ -52,20 +66,27 @@ export default function SignaturePad({ onChange, disabled, initialImage }) {
 
   const endDraw = useCallback((e) => {
     e.preventDefault()
-    if (isDrawing) {
-      setHasSigned(true)
-      setStrokeCount(prev => prev + 1)
-      const dataUrl = canvasRef.current?.toDataURL('image/png')
-      if (dataUrl) onChange?.(dataUrl)
-    }
+    if (!drawingRef.current) return
+    drawingRef.current = false
     setIsDrawing(false)
-  }, [isDrawing, onChange])
+    const canvas = canvasRef.current
+    if (!canvas || !canvasTemTinta(canvas)) return
+    hasInkRef.current = true
+    setHasSigned(true)
+    setStrokeCount(prev => prev + 1)
+    onChange?.(canvas.toDataURL('image/png'))
+  }, [canvasTemTinta, onChange])
 
   const confirmSignature = useCallback(() => {
+    const canvas = canvasRef.current
+    if (!canvas || !canvasTemTinta(canvas)) {
+      onChange?.(null)
+      return
+    }
+    hasInkRef.current = true
     setLocked(true)
-    const dataUrl = canvasRef.current?.toDataURL('image/png')
-    if (dataUrl) onChange?.(dataUrl)
-  }, [onChange])
+    onChange?.(canvas.toDataURL('image/png'))
+  }, [canvasTemTinta, onChange])
 
   const unlock = useCallback(() => {
     setLocked(false)
@@ -76,6 +97,8 @@ export default function SignaturePad({ onChange, disabled, initialImage }) {
     if (!canvas) return
     const ctx = canvas.getContext('2d')
     ctx.clearRect(0, 0, canvas.width, canvas.height)
+    hasInkRef.current = false
+    drawingRef.current = false
     setLocked(false)
     setHasSigned(false)
     setStrokeCount(0)
@@ -85,34 +108,51 @@ export default function SignaturePad({ onChange, disabled, initialImage }) {
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
-    const setupCanvas = () => {
-      const dpr = window.devicePixelRatio || 1
-      const rect = canvas.getBoundingClientRect()
-      const w = rect.width  || 400
-      const h = rect.height || 140
-      canvas.width  = Math.round(w * dpr)
-      canvas.height = Math.round(h * dpr)
-      const ctx = canvas.getContext('2d')
-      ctx.scale(dpr, dpr)
-      ctx.strokeStyle = '#1a1a1a'
-      ctx.lineWidth   = 2
-      ctx.lineCap     = 'round'
-      ctx.lineJoin    = 'round'
-      if (initialImage) {
-        const img = new Image()
-        img.onload = () => {
-          ctx.drawImage(img, 0, 0, w, h)
+    let alive = true
+    const paint = (ctx, src, w, h) => {
+      const img = new Image()
+      img.onload = () => {
+        if (!alive || hasInkRef.current && src === initialImage) return
+        ctx.drawImage(img, 0, 0, w, h)
+        if (src === initialImage && !hasInkRef.current) {
           setHasSigned(true)
           setLocked(true)
-          onChange?.(initialImage)
         }
-        img.src = initialImage
       }
+      img.src = src
+    }
+    const setupCanvas = () => {
+      if (!alive || drawingRef.current) return
+      const dpr = window.devicePixelRatio || 1
+      const rect = canvas.getBoundingClientRect()
+      const w = Math.max(1, Math.round(rect.width || 400))
+      const h = Math.max(1, Math.round(rect.height || 150))
+      const nextW = Math.round(w * dpr)
+      const nextH = Math.round(h * dpr)
+      if (canvas.width === nextW && canvas.height === nextH && canvas.dataset.ready === '1') return
+      let keep = null
+      if (hasInkRef.current && canvas.width > 0 && canvas.height > 0) {
+        try { keep = canvas.toDataURL('image/png') } catch { keep = null }
+      }
+      canvas.width = nextW
+      canvas.height = nextH
+      canvas.dataset.ready = '1'
+      const ctx = canvas.getContext('2d')
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+      ctx.strokeStyle = '#1a1a1a'
+      ctx.lineWidth = 2
+      ctx.lineCap = 'round'
+      ctx.lineJoin = 'round'
+      const src = keep || (!hasInkRef.current ? initialImage : null)
+      if (src) paint(ctx, src, w, h)
     }
     setupCanvas()
     const ro = new ResizeObserver(setupCanvas)
     ro.observe(canvas)
-    return () => ro.disconnect()
+    return () => {
+      alive = false
+      ro.disconnect()
+    }
   }, [initialImage])
 
   return (

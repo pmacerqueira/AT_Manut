@@ -539,15 +539,18 @@ export default function ExecutarReparacaoModal({ reparacao, onClose }) {
       const existente = getRelatorioByReparacao(reparacao.id)
       let numeroRelatorio
       let relId
+      let envioRel
       if (existente) {
-        updateRelatorioReparacao(existente.id, payload)
+        envioRel = updateRelatorioReparacao(existente.id, payload)
         numeroRelatorio = existente.numeroRelatorio
         relId           = existente.id
       } else {
         const resultado = addRelatorioReparacao(payload)
         numeroRelatorio = resultado.numeroRelatorio
         relId           = resultado.id
+        envioRel        = resultado.envio
       }
+      const gravacao = envioRel && typeof envioRel.then === 'function' ? await envioRel : { uploaded: true }
 
       updateReparacao(reparacao.id, {
         status:          'concluida',
@@ -568,11 +571,14 @@ export default function ExecutarReparacaoModal({ reparacao, onClose }) {
       setConcluido(true)
       showToast(`Dados gravados com sucesso. Relatório ${numeroRelatorio}.`, 'success', 6000)
 
-      // Envio automático (não bloqueia o UI — corre em background)
       if (isEmailConfigured()) {
-        enviarEmailsAutomaticos(relFinal).catch(err => {
-          logger.error('ExecutarReparacaoModal', 'envioAutoFallback', err.message)
-        })
+        if (gravacao?.uploaded === false) {
+          showToast('Relatório guardado neste telemóvel. Sincronize os dados antes de enviar o email.', 'warning', 7000)
+        } else {
+          enviarEmailsAutomaticos(relFinal).catch(err => {
+            logger.error('ExecutarReparacaoModal', 'envioAutoFallback', err.message)
+          })
+        }
       }
     } catch (err) {
       showToast('Erro ao concluir reparação: ' + err.message, 'error')

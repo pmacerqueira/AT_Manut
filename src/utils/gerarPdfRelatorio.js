@@ -67,12 +67,42 @@ export function addImageFitInBoxMm(pdf, dataUrl, innerX, innerY, maxW, maxH) {
   }
   const x = innerX + (maxW - w) / 2
   const y = innerY + (maxH - h) / 2
-  const fmt = (p.fileType === 'JPEG' || p.fileType === 'JPG') ? 'JPEG' : 'PNG'
+  const tipo = String(p.fileType || '').toUpperCase()
+  const fmt = tipo === 'JPEG' || tipo === 'JPG' ? 'JPEG' : (tipo === 'PNG' ? 'PNG' : null)
+  // WebP (e outros) não entram no jsPDF. O chamador converte antes com imagemParaPdf.
+  if (!fmt) return
   try {
     pdf.addImage(dataUrl, fmt, x, y, w, h, undefined, 'FAST')
   } catch {
     /* formato inválido ou limite interno do jsPDF */
   }
+}
+
+/** Converte WebP e outros formatos para PNG, para o logótipo da marca aparecer no PDF. */
+export async function imagemParaPdf(dataUrl) {
+  if (typeof dataUrl !== 'string' || !dataUrl.startsWith('data:image/')) return dataUrl
+  if (/^data:image\/(png|jpe?g)(;|,)/i.test(dataUrl)) return dataUrl
+  if (typeof document === 'undefined' || typeof Image === 'undefined') return dataUrl
+  return new Promise((resolve) => {
+    const img = new Image()
+    img.onload = () => {
+      try {
+        const c = document.createElement('canvas')
+        c.width = Math.max(1, img.naturalWidth || img.width || 1)
+        c.height = Math.max(1, img.naturalHeight || img.height || 1)
+        const ctx = c.getContext('2d')
+        if (!ctx) { resolve(dataUrl); return }
+        ctx.fillStyle = '#ffffff'
+        ctx.fillRect(0, 0, c.width, c.height)
+        ctx.drawImage(img, 0, 0)
+        resolve(c.toDataURL('image/png'))
+      } catch {
+        resolve(dataUrl)
+      }
+    }
+    img.onerror = () => resolve(dataUrl)
+    img.src = dataUrl
+  })
 }
 
 /** http(s) noutro origin — fetch directo viola CSP `connect-src` no navel.pt (ex.: logo KAESER em pt.kaeser.com). */
@@ -351,7 +381,7 @@ export async function gerarPdfCompacto({
   }
   if (brandLogoSrc) {
     try {
-      const brandImg = await loadImageAsDataUrl(brandLogoSrc)
+      const brandImg = await imagemParaPdf(await loadImageAsDataUrl(brandLogoSrc))
       if (brandImg) {
         // Mesma área interna e padding que o logo Navel (e que send-email.php FPDF)
         const bInnerW = 40
@@ -749,12 +779,9 @@ export async function gerarPdfCompacto({
       const fotosEmb = fotosAll.slice(0, MAX_FOTOS)
       const resolved = []
       for (const src of fotosEmb) {
-        if (src.startsWith('data:')) {
-          resolved.push(src)
-        } else {
-          const u = await loadImageAsDataUrl(src)
-          if (u) resolved.push(u)
-        }
+        const u = src.startsWith('data:') ? src : await loadImageAsDataUrl(src)
+        const preparado = await imagemParaPdf(u)
+        if (preparado) resolved.push(preparado)
       }
 
       if (y > 248) { pdf.addPage(); y = 20 }
@@ -1170,7 +1197,7 @@ export async function getHeaderLogosB64ForEmail({ maquina, marcas = [] }) {
   }
   if (brandLogoSrc) {
     try {
-      const brandImg = await loadImageAsDataUrl(brandLogoSrc)
+      const brandImg = await imagemParaPdf(await loadImageAsDataUrl(brandLogoSrc))
       if (brandImg) {
         const comma = brandImg.indexOf(',')
         brandLogoB64 = comma >= 0 ? brandImg.substring(comma + 1) : ''

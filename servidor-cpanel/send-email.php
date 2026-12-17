@@ -520,11 +520,7 @@ if ($anexos_na_base) {
     if ($loaded['assinatura_b64'] !== '') $assinatura_b64 = $loaded['assinatura_b64'];
     if ($loaded['photos_json'] !== '' && $loaded['photos_json'] !== '[]') $photos_json = $loaded['photos_json'];
     if ($loaded['tecnico_sig_b64'] !== '') $tecnico_sig_b64 = $loaded['tecnico_sig_b64'];
-    if ($assinado_por !== '' && $assinatura_b64 === '') {
-        http_response_code(422);
-        echo json_encode(['ok' => false, 'message' => 'A assinatura do cliente não está no servidor. O email não foi enviado.']);
-        exit;
-    }
+    // Um nome sem imagem de assinatura não impede o email. O PDF segue com o nome.
 }
 
 // Fotos: o JS envia raw base64 (sem "data:image/jpeg;base64," prefix) para
@@ -961,6 +957,39 @@ function to_safe_jpeg($bin) {
         return null;
     }
     return $tmp;
+}
+
+// Miniatura para o corpo do email. O PDF em anexo mantém a fotografia inteira.
+function atm_mail_miniatura_src($dataUrl, $maxEdge = 264) {
+    if (!is_string($dataUrl) || $dataUrl === '' || !function_exists('imagecreatefromstring')) return '';
+    $raw = $dataUrl;
+    if (strpos($dataUrl, 'data:image/') === 0) {
+        $comma = strpos($dataUrl, ',');
+        if ($comma === false) return '';
+        $raw = substr($dataUrl, $comma + 1);
+    }
+    $bin = base64_decode($raw, true);
+    if (!is_string($bin) || strlen($bin) < 80) return '';
+    $src = @imagecreatefromstring($bin);
+    if (!$src) return '';
+    $w = imagesx($src);
+    $h = imagesy($src);
+    if ($w < 1 || $h < 1) { imagedestroy($src); return ''; }
+    $scale = min(1, $maxEdge / max($w, $h));
+    $nw = max(1, (int) round($w * $scale));
+    $nh = max(1, (int) round($h * $scale));
+    $dst = @imagecreatetruecolor($nw, $nh);
+    if (!$dst) { imagedestroy($src); return ''; }
+    $white = imagecolorallocate($dst, 255, 255, 255);
+    imagefill($dst, 0, 0, $white);
+    imagecopyresampled($dst, $src, 0, 0, 0, 0, $nw, $nh, $w, $h);
+    imagedestroy($src);
+    ob_start();
+    $ok = @imagejpeg($dst, null, 55);
+    $jpeg = ob_get_clean();
+    imagedestroy($dst);
+    if (!$ok || !is_string($jpeg) || strlen($jpeg) < 80) return '';
+    return 'data:image/jpeg;base64,' . base64_encode($jpeg);
 }
 
 // -- Gerar PDF com FPDF ------------------------------------------------------
@@ -2225,7 +2254,9 @@ if (count($photos) > 0) {
         if ($idx > 0 && $idx % 4 === 0) {
             $html .= '</tr><tr>';
         }
-        $html .= '<td style="padding:3px;"><img src="' . $thumb . '" alt="Foto ' . ($idx + 1) . '" width="132" style="display:block;border-radius:6px;border:1px solid #e5e7eb;max-width:132px;height:auto;"></td>';
+        $mini = atm_mail_miniatura_src($thumb);
+        if ($mini === '') continue;
+        $html .= '<td style="padding:3px;"><img src="' . $mini . '" alt="Foto ' . ($idx + 1) . '" width="132" style="display:block;border-radius:6px;border:1px solid #e5e7eb;max-width:132px;height:auto;"></td>';
     }
     $html .= '</tr></table></td></tr>';
 }
@@ -2471,6 +2502,8 @@ if ($pdf_data) {
 $hdr .= "From: =?UTF-8?B?" . base64_encode(ATM_RAZAO_SOCIAL) . "?= <" . FROM_EMAIL . ">\r\n"
       . 'Reply-To: ' . REPLY_TO . "\r\n"
       . 'Cc: ' . REPLY_TO . "\r\n"
+      . 'Disposition-Notification-To: ' . REPLY_TO . "\r\n"
+      . 'Return-Receipt-To: ' . REPLY_TO . "\r\n"
       . 'X-Mailer: PHP/' . phpversion() . "\r\n";
 
 _dbg("MAIL sending to=$to_email subj_len=" . strlen($subj) . " body_len=" . strlen($body) . " hdr_len=" . strlen($hdr) . " pdf=" . ($pdf_data ? strlen($pdf_data) : 'NULL'));

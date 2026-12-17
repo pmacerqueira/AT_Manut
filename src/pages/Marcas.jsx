@@ -91,7 +91,7 @@ function optimizeLogoDataUrl(rawDataUrl) {
       }
       ctx.clearRect(0, 0, w, h)
       ctx.drawImage(img, 0, 0, w, h)
-      resolve(canvas.toDataURL('image/webp', 0.9))
+      resolve(canvas.toDataURL('image/png'))
     }
     img.onerror = () => reject(new Error('Imagem inválida ou corrompida.'))
     img.src = rawDataUrl
