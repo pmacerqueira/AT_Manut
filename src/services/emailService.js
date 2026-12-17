@@ -15,6 +15,7 @@ import { buildProximasManutencoesManutencao, resolvePeriodicidadeManutencao } fr
 import { getHeaderLogosB64ForEmail } from '../utils/gerarPdfRelatorio'
 import { resolveChecklist } from '../utils/resolveChecklist'
 import { getSendEmailUrl, getSendReportUrl, isEmailConfigured, readSessionJwt } from '../config/emailConfig'
+import { camposAnexosEmail } from './emailAnexoPayload.js'
 import { APP_VERSION } from '../config/version'
 import { EMPRESA } from '../constants/empresa'
 import { declaracaoLegislacaoVariantFromCategoriaNome, resolveDeclaracaoCliente } from '../constants/relatorio'
@@ -191,12 +192,13 @@ export async function enviarRelatorioEmail({
         })
       )
 
-      // Fotos: 1-2 primeiras com melhor qualidade para o PDF; restantes como thumbnails.
-      // CRÍTICO: enviar APENAS o raw base64 sem o prefixo "data:image/jpeg;base64,".
+      // Fotos e assinaturas de um relatório já gravado ficam na base de dados.
+      // O pedido não as repete: um corpo grande era cortado pelo alojamento
+      // e o browser ficava em «Failed to fetch», sem o email sair.
       const fotosOriginais = relatorioParsed.fotos
-      // Primeiras 2 fotos: 400px, até 12 KB cada (melhor qualidade no PDF); restantes: 160px
+      const relatorioId = String(relatorio?.id ?? '').trim()
       let photosJson = '[]'
-      if (fotosOriginais.length > 0) {
+      if (!relatorioId && fotosOriginais.length > 0) {
         const thumbs  = await Promise.all(fotosOriginais.slice(0, 5).map((f, i) =>
           resizirParaThumb(f, i < 2 ? 400 : 160, null, i < 2 ? 12000 : 3500)
         ))
@@ -262,18 +264,24 @@ export async function enviarRelatorioEmail({
       // a JSON bodies. O preflight OPTIONS resultante tem apenas "content-type" no
       // Access-Control-Request-Headers — muito menos provável de ser bloqueado pelo WAF
       // do que custom headers como X-Api-Key ou X-To-Email.
-      // Assinatura digital: raw base64 (sem prefixo data:) para evitar ModSecurity
       let assinaturaB64 = ''
-      if (relatorio?.assinaturaDigital) {
+      if (!relatorioId && relatorio?.assinaturaDigital) {
         const comma = relatorio.assinaturaDigital.indexOf(',')
         assinaturaB64 = comma >= 0 ? relatorio.assinaturaDigital.substring(comma + 1) : relatorio.assinaturaDigital
       }
 
       let tecnicoAssinaturaB64 = ''
-      if (tecnicoObj?.assinaturaDigital) {
+      if (!relatorioId && tecnicoObj?.assinaturaDigital) {
         const c = tecnicoObj.assinaturaDigital.indexOf(',')
         tecnicoAssinaturaB64 = c >= 0 ? tecnicoObj.assinaturaDigital.substring(c + 1) : tecnicoObj.assinaturaDigital
       }
+      const anexos = camposAnexosEmail({
+        relatorioId,
+        assinaturaB64,
+        tecnicoAssinaturaB64,
+        photosJson,
+        nFotos: fotosOriginais.length,
+      })
 
       const payload = {
         auth_token:       readSessionJwt(),
@@ -287,15 +295,17 @@ export async function enviarRelatorioEmail({
         tecnico:          relatorio?.tecnico ?? (isRepair ? '—' : manutencao?.tecnico) ?? '—',
         assinado_por:     relatorio?.nomeAssinante ?? '',
         data_assinatura:  relatorio?.dataAssinatura ?? '',
-        assinatura_digital: assinaturaB64,
+        relatorio_id:     anexos.relatorio_id,
+        anexos_na_base:   anexos.anexos_na_base,
+        assinatura_digital: anexos.assinatura_digital,
         notas:            notasRelatorioParaTexto(
           notasComLinhasAutomaticas(relatorio?.notas ?? '', itemsResolvidos, relatorioParsed.checklistRespostas),
           getQuickNotes(),
         ),
         quick_notes_json: JSON.stringify(getQuickNotes()),
         checklist_json:   checklistJson,
-        photos_json:      photosJson,
-        n_fotos:          fotosOriginais.length,
+        photos_json:      anexos.photos_json,
+        n_fotos:          anexos.n_fotos,
         proxima_manut:    proximaManutFmt,
         /** PDF FPDF: alinhar com Obter PDF (gerarPdfCompacto) */
         manutencao_tipo:          manutencaoTipo,
@@ -306,7 +316,7 @@ export async function enviarRelatorioEmail({
         navel_logo_b64:  navelLogoB64 || '',
         brand_logo_b64:  brandLogoB64 || '',
         tecnico_telefone:       tecnicoObj?.telefone ?? '',
-        tecnico_assinatura_b64: tecnicoAssinaturaB64,
+        tecnico_assinatura_b64: anexos.tecnico_assinatura_b64,
         /** Fallback no PHP se declaracao_texto vier vazio */
         declaracao_legislacao: declaracaoLegislacao,
         /** Texto completo resolvido no browser (override categoria + canónico) — fonte única para FPDF */

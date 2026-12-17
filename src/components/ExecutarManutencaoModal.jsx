@@ -100,7 +100,7 @@ import {
   validarChecklistElevador,
 } from '../domain/relatorioElevadorPreventivo.js'
 
-export default function ExecutarManutencaoModal({ isOpen, onClose, manutencao, maquina, adminEdit = false, quickEdit = false }) {
+export default function ExecutarManutencaoModal({ isOpen, onClose, manutencao, maquina, adminEdit = false, quickEdit = false, onPedidoEnvio }) {
   const { isAdmin } = usePermissions()
   const {
     manutencoes,
@@ -2906,12 +2906,17 @@ export default function ExecutarManutencaoModal({ isOpen, onClose, manutencao, m
         </div>{/* fim .wizard-body */}
 
         {/* ═══ Rodapé fixo ═══ */}
-        <div className={`wizard-footer${step === W.total && !isCorrectionMode ? ' wizard-footer--final' : ''}`}>
+        <div className={`wizard-footer${step === W.total && !isCorrectionMode ? ' wizard-footer--final' : ''}${isCorrectionMode ? ' wizard-footer--correcao' : ''}`}>
           {/* No telemóvel este botão está oculto (CSS) — a saída faz-se pelo × do cabeçalho. */}
           <button type="button" className="btn secondary wizard-footer-cancel" onClick={handleCancelarExecucao}>Cancelar</button>
           {isCorrectionMode ? (
             <div className="wizard-footer-actions">
-              <button type="button" className="btn btn-gravar-sucesso" onClick={handleAdminEditSave}>
+              {rel?.assinadoPeloCliente && !isRelatorioEnviadoAoCliente(rel) && (
+                <button type="button" className="btn btn-enviar-relatorio" onClick={() => { onClose(); onPedidoEnvio?.() }}>
+                  <Mail size={15} /> Enviar relatório
+                </button>
+              )}
+              <button type="button" className="btn btn-gravar-sucesso" onClick={() => handleAdminEditSave()}>
                 <Save size={15} /> Guardar alterações
               </button>
             </div>
@@ -2952,6 +2957,10 @@ export default function ExecutarManutencaoModal({ isOpen, onClose, manutencao, m
           isOpen
           onClose={() => setRecolherAssinaturaAberto(false)}
           onGuardada={(nome) => setForm(f => ({ ...f, nomeAssinante: nome, limparAssinatura: false }))}
+          onPedidoEnvio={() => {
+            setRecolherAssinaturaAberto(false)
+            onPedidoEnvio?.()
+          }}
           manutencao={manutencaoAtual}
           maquina={maq}
         />

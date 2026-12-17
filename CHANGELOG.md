@@ -9,6 +9,17 @@ Política de continuidade:
 
 ---
 
+## [1.17.52] — 2026-12-17 — O envio do relatório deixa de falhar
+
+### Correcções
+- **Enviar relatório:** o telemóvel e o computador deixam de voltar a enviar as fotografias e a assinatura. O servidor usa as que já estão gravadas e o PDF segue com elas. O pedido anterior era cortado e o email não saía.
+- **Telemóvel:** depois da assinatura, o botão «Enviar relatório» fica na janela da assinatura, na correcção e na lista. A assinatura já recolhida não é substituída.
+
+### Qualidade
+- **219 testes unitários.** O pedido de email de um relatório já gravado não leva fotografias nem assinaturas.
+
+---
+
 ## [1.17.51] — 2026-12-17 — Não apagar as fotos ao corrigir
 
 ### Correcções
