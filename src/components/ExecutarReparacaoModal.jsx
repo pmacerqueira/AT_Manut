@@ -551,6 +551,10 @@ export default function ExecutarReparacaoModal({ reparacao, onClose }) {
         envioRel        = resultado.envio
       }
       const gravacao = envioRel && typeof envioRel.then === 'function' ? await envioRel : { uploaded: true }
+      if (gravacao?.uploaded === false && !gravacao?.queued) {
+        showToast('O relatório não ficou gravado no servidor. O email não foi enviado.', 'error', 7000)
+        return
+      }
 
       updateReparacao(reparacao.id, {
         status:          'concluida',
@@ -572,7 +576,7 @@ export default function ExecutarReparacaoModal({ reparacao, onClose }) {
       showToast(`Dados gravados com sucesso. Relatório ${numeroRelatorio}.`, 'success', 6000)
 
       if (isEmailConfigured()) {
-        if (gravacao?.uploaded === false) {
+        if (gravacao?.queued) {
           showToast('Relatório guardado neste telemóvel. Sincronize os dados antes de enviar o email.', 'warning', 7000)
         } else {
           enviarEmailsAutomaticos(relFinal).catch(err => {

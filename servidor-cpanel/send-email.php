@@ -2266,9 +2266,11 @@ $sig_txt_email = '';
 if ($assinado_por) {
     $sig_txt_email .= 'Assinado por <strong>' . atm_html_esc($assinado_por) . '</strong>';
     if ($data_real) $sig_txt_email .= ', em ' . atm_html_esc($data_real);
-    $sig_txt_email .= '. Assinatura arquivada no sistema.';
-} else {
+    $sig_txt_email .= $assinatura_b64 !== '' ? '. Assinatura arquivada no sistema.' : '.';
+} elseif ($assinatura_b64 !== '') {
     $sig_txt_email = 'Relatório assinado digitalmente. Assinatura arquivada no sistema.';
+} else {
+    $sig_txt_email = 'Relatório emitido.';
 }
 $html .= '<tr><td style="padding:0 24px 12px;">'
        . '<div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:6px;padding:12px;">'

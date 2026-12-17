@@ -42,6 +42,19 @@ export function nowISO() {
 }
 
 /**
+ * Dia de calendário em Atlantic/Azores (yyyy-MM-dd).
+ * Uma data já sem hora fica como está. Um instante UTC (ex.: 00:30Z) cai no dia anterior nos Açores.
+ */
+export function diaCalendarioAzores(value) {
+  const s = String(value ?? '').trim()
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s
+  if (!/^\d{4}-\d{2}-\d{2}/.test(s)) return ''
+  const d = new Date(s)
+  if (Number.isNaN(d.getTime())) return ''
+  return d.toLocaleDateString('en-CA', { ...optsBase, year: 'numeric', month: '2-digit', day: '2-digit' })
+}
+
+/**
  * Formata data e hora completas no fuso Açores.
  * Ex: "12 de fevereiro de 2026 às 14:30"
  */

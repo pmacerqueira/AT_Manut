@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { validarDataExecucaoNaoFutura } from '../../src/utils/datasAzores.js'
+import { diaCalendarioAzores, validarDataExecucaoNaoFutura } from '../../src/utils/datasAzores.js'
 
 describe('validarDataExecucaoNaoFutura', () => {
   const hoje = '2026-06-12'
@@ -14,6 +14,12 @@ describe('validarDataExecucaoNaoFutura', () => {
     const r = validarDataExecucaoNaoFutura('2027-03-02', { hojeAzores: hoje })
     assert.equal(r.ok, false)
     assert.match(r.message, /futuro/i)
+  })
+
+  it('diaCalendarioAzores usa o dia nos Açores', () => {
+    assert.equal(diaCalendarioAzores('2026-12-17'), '2026-12-17')
+    assert.equal(diaCalendarioAzores('2026-12-18T00:30:00.000Z'), '2026-12-17')
+    assert.equal(diaCalendarioAzores('2026-12-17T12:00:00.000Z'), '2026-12-17')
   })
 
   it('rejeita vazio e formato inválido', () => {

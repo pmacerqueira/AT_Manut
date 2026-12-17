@@ -12,6 +12,10 @@ export default function SignaturePad({ onChange, disabled, initialImage }) {
   const canvasRef = useRef(null)
   const drawingRef = useRef(false)
   const hasInkRef = useRef(false)
+  const clearedRef = useRef(false)
+  const notifiedInitialRef = useRef('')
+  const onChangeRef = useRef(onChange)
+  onChangeRef.current = onChange
   const [isDrawing, setIsDrawing] = useState(false)
   const [locked, setLocked] = useState(false)
   const [hasSigned, setHasSigned] = useState(false)
@@ -98,6 +102,7 @@ export default function SignaturePad({ onChange, disabled, initialImage }) {
     const ctx = canvas.getContext('2d')
     ctx.clearRect(0, 0, canvas.width, canvas.height)
     hasInkRef.current = false
+    clearedRef.current = true
     drawingRef.current = false
     setLocked(false)
     setHasSigned(false)
@@ -112,11 +117,15 @@ export default function SignaturePad({ onChange, disabled, initialImage }) {
     const paint = (ctx, src, w, h) => {
       const img = new Image()
       img.onload = () => {
-        if (!alive || hasInkRef.current && src === initialImage) return
+        if (!alive || clearedRef.current || (hasInkRef.current && src === initialImage)) return
         ctx.drawImage(img, 0, 0, w, h)
         if (src === initialImage && !hasInkRef.current) {
           setHasSigned(true)
           setLocked(true)
+          if (initialImage && notifiedInitialRef.current !== initialImage) {
+            notifiedInitialRef.current = initialImage
+            onChangeRef.current?.(initialImage)
+          }
         }
       }
       img.src = src
@@ -143,7 +152,7 @@ export default function SignaturePad({ onChange, disabled, initialImage }) {
       ctx.lineWidth = 2
       ctx.lineCap = 'round'
       ctx.lineJoin = 'round'
-      const src = keep || (!hasInkRef.current ? initialImage : null)
+      const src = keep || (!hasInkRef.current && !clearedRef.current ? initialImage : null)
       if (src) paint(ctx, src, w, h)
     }
     setupCanvas()

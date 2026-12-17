@@ -9,6 +9,21 @@ Política de continuidade:
 
 ---
 
+## [1.17.54] — 2026-12-17 — A assinatura e as fotos ficam no relatório certo
+
+### Correcções
+- Fechar a janela da manutenção limpa as fotos e o traço. Abrir outro relatório não leva as fotos nem a assinatura do anterior.
+- Limpar a assinatura mantém o quadro vazio. Uma imagem carregada pelo administrador fica gravada.
+- A data da assinatura usa o dia nos Açores. Depois das 23:00 não passa para o dia seguinte.
+- Corrigir as horas compara a data de execução dos relatórios, não só a data do agendamento.
+- Se o servidor recusar a gravação, a mensagem pede para tentar outra vez. A sincronização só é pedida quando os dados ficaram no telemóvel.
+- O email só diz que a assinatura está arquivada quando a imagem existe.
+
+### Qualidade
+- **224 testes unitários.**
+
+---
+
 ## [1.17.53] — 2026-12-17 — Revisão do envio e da assinatura
 
 ### Correcções
