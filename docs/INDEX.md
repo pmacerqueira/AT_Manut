@@ -20,7 +20,7 @@ Ponto de entrada único. **Não duplicar** o mesmo procedimento em vários `.md`
 | [`docs/CPIANEL-NAVEL-SHARED-HOSTING.md`](CPIANEL-NAVEL-SHARED-HOSTING.md) | Mapa dono/caminho no mesmo `public_html` (navel-site vs AT_Manut) |
 | [`servidor-cpanel/INSTRUCOES_CPANEL.md`](../servidor-cpanel/INSTRUCOES_CPANEL.md) | Endpoints de email (`send-email.php`, `send-report.php`), limites POST, horário técnico |
 | **[`docs/MEMORIA-SEGREDO-EMAIL-E-LOGS.md`](MEMORIA-SEGREDO-EMAIL-E-LOGS.md)** | **Memória:** segredo email/relatório/logs — `gen:report-auth`, ficheiro no servidor, sem programador |
-| [`docs/SEGURANCA-REVISAO-NAVEL-PT.md`](SEGURANCA-REVISAO-NAVEL-PT.md) | Revisão de segurança do alojamento |
+| [`docs/SEGURANCA-REVISAO-NAVEL-PT.md`](SEGURANCA-REVISAO-NAVEL-PT.md) | Controlos de sessão, email, cron e uploads que o código tem hoje |
 
 **Repo irmão `navel-site`:** deploy SFTP/FTPS (`scripts/cpanel-deploy.mjs`, `.env.cpanel`), `documentos-api.php`, site institucional — ver `navel-site/docs/DEPLOY-AUTOMATICO-CPANEL.md` e `docs/INTEGRACAO-BIBLIOTECA-AT-MANUT.md`.
 
@@ -42,17 +42,12 @@ Ponto de entrada único. **Não duplicar** o mesmo procedimento em vários `.md`
 | [`docs/TESTE-OFFLINE-MANUAL.md`](TESTE-OFFLINE-MANUAL.md) | Modo offline |
 | Checklists manuais `CHECKLIST_MANUAL_SUB*.md` | Textos legais por subcategoria |
 
-## Planeamento
-| Ficheiro | Conteúdo |
-|----------|----------|
-| **[`docs/PLANO-RELATORIOS-ELEVADORES-PREVENTIVA.md`](PLANO-RELATORIOS-ELEVADORES-PREVENTIVA.md)** | **Canónico:** mapa de alterações dos relatórios de manutenção preventiva de elevadores (P0 antes de P1/P2). Intenção em [`NAVEL_reflexao_melhoria_relatorios_Cursor.md`](NAVEL_reflexao_melhoria_relatorios_Cursor.md) |
-
 ## Planeamento (histórico, não estado actual)
 - [`docs/ROADMAP.md`](ROADMAP.md)
 - [`docs/ROADMAP-EVOLUCAO-2026.md`](ROADMAP-EVOLUCAO-2026.md)
 - [`docs/PLANO-QUESTIONARIO-SUGESTAO-MANUT.md`](PLANO-QUESTIONARIO-SUGESTAO-MANUT.md)
 - [`docs/PLANO-FLUXOS-EXECUCAO.md`](PLANO-FLUXOS-EXECUCAO.md)
-- **[`docs/AGENDA-PERIODICA-E-PROXIMAS.md`](AGENDA-PERIODICA-E-PROXIMAS.md)** — agenda + PDF (incidente AUTO ELGE, v1.17.8+)
+- [`docs/PLANO-RELATORIOS-ELEVADORES-PREVENTIVA.md`](PLANO-RELATORIOS-ELEVADORES-PREVENTIVA.md) — plano e notas até 1.17.37. O relatório que a app emite hoje está em [`DOCUMENTACAO.md`](../DOCUMENTACAO.md) §7. Intenção original: [`NAVEL_reflexao_melhoria_relatorios_Cursor.md`](NAVEL_reflexao_melhoria_relatorios_Cursor.md)
 
 ## Regras de manutenção
 1. Um tema = uma fonte canónica; nos restantes, só link.

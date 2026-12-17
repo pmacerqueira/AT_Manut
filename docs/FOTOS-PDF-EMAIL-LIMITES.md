@@ -1,6 +1,6 @@
 # Fotografias nos relatórios — limites, PDF, email e deploy
 
-Documento de **memória operacional** para agentes e desenvolvimento futuro (v1.16.11+; layout PDF/email v1.17.5; fotos obrigatórias e rótulos por extenso em 2026-10-08).
+Documento de **memória operacional**. O comportamento abaixo é o do código actual (`src/config/version.js`).
 
 ---
 
@@ -18,12 +18,12 @@ Usada em: `ExecutarManutencaoModal.jsx`, `ExecutarReparacaoModal.jsx`, `gerarPdf
 
 ## Fotos obrigatórias na execução
 
-Em qualquer equipamento, na manutenção e na conclusão da reparação:
+Na execução nova de uma manutenção, em qualquer equipamento:
 
-- Ao confirmar a série, o técnico tira a foto da chapa. A cópia vai para Transferências e a mesma imagem entra no PDF à frente das outras, com a marca «Chapa».
-- A secção de fotos exige pelo menos mais uma imagem do equipamento e do local. O aviso amarelo fica até OK: «Introduzir fotos do equipamento e do local de instalação». A chapa não conta para esta foto.
-- Se a chapa do elevador não foi possível de ver (`desconhecido`), essa foto da chapa não é exigida. A foto do equipamento e do local continua a ser exigida.
-- Guardar progresso de uma reparação não bloqueia. Concluir bloqueia.
+- No passo 1, ao confirmar a série, a foto da chapa é obrigatória, salvo resposta `desconhecido` (`mensagemFotoChapa`). Câmara ou galeria. A câmara grava uma cópia no telemóvel, na pasta Transferências (`guardarFotoNoDispositivo`); a galeria não. A imagem do relatório é a comprimida e fica à frente das outras, com a marca «Chapa». Na conclusão de uma reparação a mesma função exige a foto da chapa (não há ali a resposta `desconhecido`) e pelo menos uma foto do equipamento e do local. Guardar o progresso da reparação não faz essa verificação.
+- O passo da checklist não volta a abrir a câmara. No elevador, se a foto faltar, o texto pede para voltar ao passo 1. Na correcção de um relatório já gravado, a mesma zona diz que a foto da chapa é opcional.
+- A secção de fotos exige pelo menos mais uma imagem do equipamento e do local. O aviso fica até haver essa imagem: «Introduzir fotos do equipamento e do local de instalação». A chapa não conta.
+- **Corrigir um relatório já gravado** não exige foto da chapa, foto do equipamento e do local, nem leitura do contador. Se as fotografias do relatório ainda não carregaram, a gravação pára em vez de gravar uma lista vazia.
 - A execução em lote não fotografa cada máquina. A foto entra na execução individual.
 
 Funções: `mensagemFotoChapa`, `mensagemFotosEquipamento`, `fotosComChapa` em `src/domain/relatorioElevadorPreventivo.js`. Campo: `FotoChapaCampo.jsx`.
@@ -38,7 +38,7 @@ O lado direito da checklist usa a palavra completa (`rotuloRespostaPdf`): ANALIS
 |----------|--------|
 | `src/utils/comprimirImagemRelatorio.js` | `fileToMemory`, `comprimirFotoParaRelatorio` |
 
-- Várias passagens JPEG (lado máximo decrescente até ~640px, qualidade decrescente).
+- Várias passagens JPEG: lado máximo 1200 px e depois a descer até 640 px, qualidade a descer em cada passagem.
 - Meta “suave” de tamanho da string base64 ~380k caracteres por foto.
 - Se ainda exceder ~560k, última passagem extra (~520px, qualidade ~0,32).
 - Objetivo: reduzir crashes por memória e payloads HTTP grandes em **Chrome / Edge / Firefox** em equipamentos tipo **Samsung Galaxy A10, A11, S10**.
@@ -55,7 +55,7 @@ O lado direito da checklist usa a palavra completa (`rotuloRespostaPdf`): ANALIS
 
 Corpo principal: cabeçalho → tipo/nº → resumo executivo → dados → pontos de atenção → **checklist (1 página A4)** → **notas (lista)** → fotos → consumíveis/peças.
 
-**Página final dedicada:** próximas manutenções (lista completa) → declaração → assinaturas → rodapé.
+**Página final dedicada:** próximas manutenções (lista completa) → declaração → nota legal de colocação no mercado (manutenção de elevador) → decisão de fora de serviço, se existir → assinaturas → rodapé.
 
 Reparação: peças → fotos → notas → checklist no corpo; declaração + assinaturas no fecho.
 
@@ -89,6 +89,8 @@ Detalhe completo: `DOCUMENTACAO.md` § Estrutura do PDF e `.cursor/rules/at-manu
 
 Payload canónico: `emailService.js` → `resumo_executivo_json` + `proximas_manutencoes_json` + `pecas_usadas_json` + `quick_notes_json` (ver `relatorioPdfResumo.js`).
 
+Relatório **já gravado:** `camposAnexosEmail` envia `relatorio_id` e `anexos_na_base=1`, com fotografias e assinaturas vazias. O PHP lê-as na base de dados e o PDF e o HTML continuam a levá-las. Sem id de relatório, as imagens seguem no pedido. Se `quick_notes_json` não vier, o PHP usa a lista por defeito e não aborta o envio.
+
 **Deploy:** sempre que a lógica de fotos/PDF/HTML no email mudar, é obrigatório **fazer upload deste ficheiro** para o servidor (não vai no `dist_upload.zip` da app React).
 
 ```powershell
@@ -100,8 +102,8 @@ node scripts/cpanel-deploy.mjs --file="…\AT_Manut\servidor-cpanel\send-email.p
 
 ## ATecnica — acesso a fotos no fluxo de manutenção
 
-- **Continuar execução** já abria o wizard com fotos.
-- **Editar** com relatório em rascunho (não assinado): `Manutencoes.jsx` → `openEdit` redirecciona para `setModalExecucao` (mesmo fluxo), para não cair no formulário simples sem fotos.
+- **Continuar execução** abre o assistente com as fotos.
+- **Editar** um relatório que ainda não foi enviado ao cliente abre a correcção (`adminEdit` no administrador, `quickEdit` no técnico), não o formulário simples sem fotos. Sem assinatura do cliente, a lista tem «Recolher assinatura», que abre `RecolherAssinaturaModal`.
 
 ---
 

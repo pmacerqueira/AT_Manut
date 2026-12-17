@@ -20,7 +20,7 @@
 
 2. **No servidor** (`public_html/api/`), o PHP lê o segredo por esta ordem (actualizada 2026-04-24 — ver **[`CPANEL-RUNBOOK-SEGREDOS.md`](CPANEL-RUNBOOK-SEGREDOS.md)**):
 
-   - Bloco `# BEGIN ATM_ENV` no **`.htaccess`** da pasta `api/` (directivas `RewriteRule ^ - [E=ATM_REPORT_AUTH_TOKEN:…]`), gerado pelo script `cpanel-migrate-setenv.mjs` em `navel-site/scripts/`, **ou**
+   - Bloco `# BEGIN ATM_ENV` no **`.htaccess`** da pasta `api/` (directivas `RewriteRule ^ - [E=ATM_CRON_TOKEN:…]`), gerado pelo script `cpanel-migrate-setenv.mjs` em `navel-site/scripts/`, **ou**
    - **`atm_report_auth.secret.php`** (ficheiro dedicado que o comando `gen:report-auth` acima gera — **recomendado para quem não quer mexer no `.htaccess`**), **ou**
    - `config.deploy-secrets.php` (**legado** — arquivado em produção como `config.deploy-secrets.php.disabled-TS`; só reactivar em rollback de emergência).
 
@@ -60,7 +60,11 @@ O valor de `--remote` tem de acabar na pasta **`api`** onde está o `send-email.
 
 ## Teste rápido depois de tudo instalado
 
-Com **POST** (não abrir só no browser como GET): se o segredo **não** estiver definido, a API responde **503** com `code: misconfigured`. Quando está bem, um POST sem token correcto deve dar **403**, não 503.
+Isto é o **cron por URL**, não o envio de relatórios.
+
+- Sem `ATM_CRON_TOKEN` e sem o fallback `ATM_REPORT_AUTH_TOKEN`, `cron-alertas.php` por HTTP responde **503** com `code: misconfigured`.
+- Com o segredo definido, um pedido sem o token certo responde **403**.
+- `send-email.php` aberto no browser (GET) responde **405** `Metodo nao permitido.` Um envio sem sessão de login responde **401**. Não usa o segredo do cron.
 
 ---
 

@@ -17,13 +17,13 @@ Aplicação web PWA para gestão de manutenções preventivas e reparações de 
 | **Clientes** | CRUD com validação de email obrigatório e badge "Sem email" | ✅ |
 | **Equipamentos** | Gestão hierárquica (Categoria → Subcategoria → Máquina), QR Code | ✅ |
 | **Documentação por equipamento** | Documentos obrigatórios, Biblioteca NAVEL estilo cartões e arquivo de fotografias técnicas | ✅ |
-| **Manutenções** | Wizard fixo (7 passos), checklist, assinatura, reagendamento automático | ✅ |
+| **Manutenções** | Assistente de 8 passos (10 no compressor KAESER periódico): confirmação, checklist, observações, fotografias, técnico, cliente, assinatura e fecho. Corrigir um relatório já gravado é um formulário à parte e não volta a exigir fotos nem horas | ✅ |
 | **Reparações** | Registo, execução multi-dia, fotos, assinatura, relatórios, mensal ISTOBAL | ✅ |
 | **Agendamento** | Pipeline cascata (Cliente → Categoria → Equipamento → Data + Técnico) | ✅ |
 | **Calendário** | Visualização mensal de manutenções | ✅ |
 | **Relatório de frota** | HTML / PDF / email com filtro por período e painel de destinatários | ✅ |
-| **Relatórios** | PDF individual — resumo executivo, checklist numa página, notas em lista, fecho (próximas → declaração → assinaturas) | ✅ |
-| **Email** | Corpo HTML UTF-8 (sem entidades visíveis) + PDF FPDF alinhado ao browser (`gerarPdfCompacto`) | ✅ |
+| **Relatórios** | PDF individual — resumo executivo, checklist numa página, notas em lista. Fecho: próximas manutenções, declaração, nota legal de elevador e decisão de fora de serviço quando existem, assinaturas | ✅ |
+| **Email** | Corpo HTML UTF-8 + PDF no servidor. Um relatório já gravado não volta a enviar fotografias nem assinaturas: o servidor lê-as na base de dados. O envio usa a sessão de quem está autenticado | ✅ |
 | **Alertas automáticos** | Cron job diário no cPanel — envia lembretes X dias antes do vencimento | ✅ |
 | **Pesquisa global** | `Ctrl+K` — pesquisa instantânea em clientes, máquinas e manutenções | ✅ |
 | **Leitor QR** | Câmara abre ficha da máquina directamente ao ler o QR Code | ✅ |
