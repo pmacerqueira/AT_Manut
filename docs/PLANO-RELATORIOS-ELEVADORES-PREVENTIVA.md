@@ -2,7 +2,7 @@
 
 Fonte da intenção: [`docs/NAVEL_reflexao_melhoria_relatorios_Cursor.md`](NAVEL_reflexao_melhoria_relatorios_Cursor.md).
 
-Este plano é o mapa de alterações, migração e testes. **Não autoriza ainda alterar formulários, PDF ou textos em produção.** A redacção legal e os critérios técnicos ficam sujeitos a revisão humana (advogado e responsável técnico) antes de qualquer emissão a clientes.
+Este ficheiro é o plano e as notas de estado até à 1.17.37. **Não descreve a aplicação actual.** O assistente, o PDF, o email, as fotos e a assinatura estão em [`DOCUMENTACAO.md`](../DOCUMENTACAO.md) §7 e em [`FOTOS-PDF-EMAIL-LIMITES.md`](FOTOS-PDF-EMAIL-LIMITES.md). A secção 3 é o ponto de partida, anterior a estas alterações.
 
 ## 1. Objectivo
 
@@ -29,7 +29,7 @@ Fica de fora, e não se reescreve:
 - Montagem inicial de elevadores, nesta primeira fase. O título e as regras novas aplicam-se à manutenção periódica. A montagem mantém o fluxo actual até decisão própria.
 - O relatório histórico **2026.MP.00053** e qualquer outro já emitido. Correcção futura só por aditamento datado, com o original preservado.
 
-## 3. O que a aplicação faz hoje
+## 3. Ponto de partida (já não é o estado actual)
 
 O técnico preenche um assistente em passos (`ExecutarManutencaoModal`): identificação, checklist, notas, fotos, técnico, nome do cliente, assinatura, fecho. A checklist de elevadores é uma lista fixa por subcategoria, com botões **Sim** e **Não** (`ChecklistStep`). Há também **Marcar todos**.
 
@@ -141,7 +141,7 @@ O detalhe da anomalia permanece nos pontos de atenção. A checklist tenta ficar
 
 ## 8. P2 — depois da prática de P0 e P1
 
-Estado em 1.17.37: o PDF não cita normas por validar; a nota legal de colocação no mercado está no fecho; se o equipamento requer reparação adicional, o relatório regista-a e indica que será preparada uma ordem de serviço NAVEL, sem a executar nesta visita. Antes das notas, a visita pergunta se houve correção ou reparação relevante: a resposta é obrigatória e, se sim, o texto é escrito à mão. A função de quem recebe escolhe-se numa lista (utilizador do elevador, chefe de oficina, proprietário ou gerente). Os electro-hidráulicos de 2 e de 4 colunas partilham o formulário; nos electromecânicos a hidráulica é substituída por moto-redutor, fusos e microswitches. Trancas de segurança entram em todos os elevadores de veículos. A sincronização por cabos de aço entra nas colunas; o sensor de rotações dos fusos só nos electromecânicos. A tesoura verifica nivelamento e equilíbrio hidrostático, sem sincronização de colunas. Já não se pergunta se o cliente pediu alteração ou certificação, nem as limitações do pedido; uma gravação posterior não apaga essas respostas nos relatórios antigos. O calendário avisa quando há recomendação de não utilização. Não foi inventado prazo de arquivo. A declaração antiga dos relatórios já emitidos não foi reescrita. A foto da chapa e mais uma foto do equipamento e do local são obrigatórias; na correcção de um elevador não se pede segunda foto da chapa se ela já estiver no relatório. O catálogo de normas continua por validar.
+Nota de 1.17.37, não revista contra o código posterior: o PDF não cita normas por validar; a nota legal de colocação no mercado está no fecho; se o equipamento requer reparação adicional, o relatório regista-a e indica que será preparada uma ordem de serviço NAVEL, sem a executar nesta visita. Antes das notas, a visita pergunta se houve correção ou reparação relevante: a resposta é obrigatória e, se sim, o texto é escrito à mão. A função de quem recebe escolhe-se numa lista (utilizador do elevador, chefe de oficina, proprietário ou gerente). Os electro-hidráulicos de 2 e de 4 colunas partilham o formulário; nos electromecânicos a hidráulica é substituída por moto-redutor, fusos e microswitches. Trancas de segurança entram em todos os elevadores de veículos. A sincronização por cabos de aço entra nas colunas; o sensor de rotações dos fusos só nos electromecânicos. A tesoura verifica nivelamento e equilíbrio hidrostático, sem sincronização de colunas. Já não se pergunta se o cliente pediu alteração ou certificação, nem as limitações do pedido; uma gravação posterior não apaga essas respostas nos relatórios antigos. O calendário avisa quando há recomendação de não utilização. Não foi inventado prazo de arquivo. A declaração antiga dos relatórios já emitidos não foi reescrita. O catálogo de normas continua por validar. As regras de foto e de correcção que valem hoje estão em [`FOTOS-PDF-EMAIL-LIMITES.md`](FOTOS-PDF-EMAIL-LIMITES.md): na execução nova a chapa (salvo `desconhecido`) e mais uma foto são obrigatórias; ao corrigir um relatório já gravado não se exigem fotos nem horas.
 
 
 

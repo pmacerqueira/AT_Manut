@@ -87,12 +87,13 @@ Resposta esperada (é o comportamento correcto — só aceita POST):
 {"ok":false,"message":"Método não permitido."}
 ```
 
-Depois, na app AT_Manut, executar uma manutenção e clicar
-**"Gravar e enviar email"** — deve chegar um email a `no-reply@navel.pt`.
+Depois, na app, concluir uma manutenção e carregar em **Enviar relatório**. O remetente visível é `no-reply@navel.pt` e a resposta vai para `comercial@navel.pt`. O destinatário é o endereço escolhido na app. Um pedido feito a partir de localhost é forçado para `comercial@navel.pt` (ou `ATM_DEV_SANDBOX_EMAIL`).
 
-### Corpo do email de relatório (v1.17.5)
+### Corpo do email de relatório
 
-O PHP gera **multipart** (`text/plain` + `text/html` + PDF). Encoding: texto fixo em UTF-8; dados dinâmicos com `atm_html_esc()`; partes texto em **base64** (acentos correctos em Outlook/Gmail). O HTML inclui: preheader, resumo executivo, dados do serviço, não conformidades, notas (uma por linha), peças utilizadas, fotos (até 6), assinatura, tabela das 4 próximas datas e CTA de contacto. O browser envia `resumo_executivo_json`, `quick_notes_json` e, na checklist, `badge` com o rótulo por extenso. Se `quick_notes_json` faltar, o PHP usa `atm_quick_notes_default_list()` e o envio não aborta. Manter PWA e `send-email.php` na mesma versão.
+O PHP gera **multipart** (`text/plain` + `text/html` + PDF). Encoding: texto fixo em UTF-8; dados dinâmicos com `atm_html_esc()`; partes texto em **base64**. O HTML inclui: preheader, resumo executivo, dados do serviço, não conformidades, notas (uma por linha), peças utilizadas, fotos (até 6), assinatura, mini-tabela das 4 primeiras próximas datas e CTA de contacto. O browser envia `resumo_executivo_json`, `quick_notes_json` e, na checklist, `badge` com o rótulo por extenso. Se `quick_notes_json` faltar, o PHP usa `atm_quick_notes_default_list()` e o envio não aborta.
+
+Quando o relatório já está gravado, o pedido leva `relatorio_id` e `anexos_na_base=1` e **não** repete fotografias nem assinaturas. O PHP lê-as na base de dados. Sem id, essas imagens seguem no pedido. Manter a PWA e `send-email.php` publicados em conjunto: o envio exige o JWT da sessão.
 
 ---
 

@@ -1,6 +1,6 @@
 # Plano de execução — Fluxos canónicos e redução de redundâncias (AT_Manut)
 
-Documento vivo: decisões de produto acordadas com o Pedro Cerqueira (Navel) e fases técnicas para elevar consistência, UX (incl. tablets Samsung / campo) e manutenibilidade.
+Registo das decisões de Março de 2026 e de regras de terreno acrescentadas depois. Onde uma frase daqui contradisser o código, vale o código e [`DOCUMENTACAO.md`](../DOCUMENTACAO.md) §7.
 
 ## Princípios
 
@@ -31,7 +31,7 @@ Objetivo: **mínimo percurso** sem **redundâncias** que façam perder o context
 
 | Regra | Comportamento |
 |---|---|
-| **Rascunho automático** | Tudo o que o técnico preenche fica guardado no dispositivo (IndexedDB `atm_exec_drafts_v1`) e é reposto ao reabrir a **mesma** manutenção, se o relatório/checklist não mudou entretanto e tiver ≤ 14 dias. Faixa «Rascunho das HH:MM recuperado» com «Começar de novo». **Cancelar** guarda, não apaga. Apaga-se ao concluir. Correcção pelo Admin não usa rascunho. |
+| **Rascunho automático** | Numa execução nova, o que o técnico preenche fica no dispositivo (IndexedDB `atm_exec_drafts_v1`, com formulário e fotos) e é reposto ao reabrir a mesma manutenção se `sig` ainda for o do relatório guardado e o rascunho tiver ≤ 14 dias. Sem IndexedDB, a cópia em localStorage não leva fotos nem a foto da chapa. Sair pergunta confirmação e guarda. Apaga-se ao concluir. Correcção de um relatório já gravado (administrador ou técnico) não usa rascunho. |
 | **Um toque por ponto** | Não existe «Marcar todos» nem «Sem anomalia nos pontos aplicáveis» em nenhuma categoria. Elevador: atalho «Executado, sem anomalia» só nos pontos correntes; nos **pontos de segurança** responde-se à execução e à observação em separado (linha destacada). |
 | **Sem pré-preenchimento em elevadores** | As respostas da visita anterior não vêm marcadas — cada ponto é uma decisão desta visita. As outras categorias mantêm o pré-preenchimento com indicação visível. |
 | **«Na última visita»** | Painel no passo 1: data/há N dias, técnico, n.º do relatório, anomalias (descrição + recomendação), documentos em falta, pontos por fazer e motivo, fora de serviço, reparação pedida, contador, primeiras notas. Sem histórico: «Primeira intervenção registada neste equipamento.» |
@@ -47,7 +47,7 @@ Objetivo: **mínimo percurso** sem **redundâncias** que façam perder o context
 | **Checklist elevador compacta** | Botões em 2 colunas no telemóvel (3 a partir de 720 px). Pontos correntes e os atalhos de segurança (alimentação, óleo, válvulas, cilindros, suportes, fins de curso, moto-redutor, microswitches, fusos): «Executado, sem anomalia», «Não Aplicável» quando o ponto o tem, e «Responder em detalhe». Trancas, sincronização, nivelamento e equilíbrio hidrostático mantêm a execução e a observação sempre visíveis, com moldura laranja fina. |
 | **Modal de reparação** | Ecrã inteiro no telemóvel, rodapé fixo `[👁] [Guardar progresso] / [Concluir e assinar]`; sem «Cancelar» (× no cabeçalho). |
 | **Só o que o técnico precisa** | «Sincronizar agenda» e «Selecionar» (lote) são Admin-only. Cartão com uma única acção mostra «Editar» directo. Badge «5d atraso / Hoje / em 10d». |
-| **Foto da chapa: câmara ou galeria** (v1.17.34) | Passo 1 e reparação têm «Tirar foto da chapa» e «Galeria». Da câmara fica cópia em Transferências; da galeria não. Em ambos a imagem é reduzida por `comprimirFotoParaRelatorio` (≤1200 px, ~200–320 KB). O passo 2 da manutenção não volta a pedir a foto (v1.17.35). Na correcção de um elevador, se a foto já existe, não se pede outra (v1.17.37); se faltar, o campo aparece antes das fotografias. |
+| **Foto da chapa: câmara ou galeria** | Passo 1 e reparação têm «Tirar foto da chapa» e «Galeria». Da câmara fica cópia em Transferências; da galeria não. A compressão começa em 1200 px e desce até 640 px (`comprimirFotoParaRelatorio`). O passo da checklist não abre a câmara outra vez. Corrigir um relatório já gravado não exige a foto da chapa, a foto do equipamento e do local, nem as horas. |
 | **Mínimos de leitura/toque** | Campos ≥ 16 px em ecrãs tácteis (sem zoom iOS); texto ≥ 12 px; barra verde de prontidão como pílula flutuante que não bloqueia toques; «Menu» da barra inferior fecha o menu lateral. |
 
 ## Fases técnicas

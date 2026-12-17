@@ -16,7 +16,7 @@ alwaysApply: true
 - Log de sistema em `logger.js` (`logEntry`, `logger.*`) — registar erros, acções importantes e eventos de autenticação
 - Email e PDF gerados pelo servidor cPanel via `servidor-cpanel/send-email.php`
 - Relação com **navel-site** (`c:\Cursor_Projetos\NAVEL\navel-site\`): projectos separados; Supabase existe no navel-site mas **não** é usado no AT_Manut — não misturar decisões de arquitectura entre os dois
-- **Fluxos de execução (v1.16.6+):** Plano canónico em `docs/PLANO-FLUXOS-EXECUCAO.md`. **Proibido** criar linhas em `manutencoes` em silêncio ao abrir `ExecutarManutencaoModal` — só com confirmação explícita (ex.: «Criar intervenção para hoje»). Hábito de trabalho no terreno: **Manutenções** (lista / `executar=` na URL), não botão «Executar» directo na lista de **Equipamentos**.
+- **Fluxos de execução:** o assistente actual está em `DOCUMENTACAO.md` §7 (8 passos; 10 no KAESER periódico). `docs/PLANO-FLUXOS-EXECUCAO.md` é o registo das decisões de Março de 2026. **Proibido** criar linhas em `manutencoes` em silêncio ao abrir `ExecutarManutencaoModal` — só com confirmação explícita (ex.: «Criar intervenção para hoje»). A execução parte de **Manutenções**. Em Equipamentos o botão **Próximas** abre a lista filtrada; não executa ali.
 
 ## Continuidade entre agentes/modelos
 
@@ -429,43 +429,46 @@ await page.waitForTimeout(500)
 
 **REGRA ABSOLUTA — não alterar a ordem das secções.** Qualquer alteração à estrutura do PDF deve preservar esta sequência exacta. Incumprimento desta regra provocou múltiplos ciclos de regressão em 2026-03-19.
 
-### Ordem das secções (definitiva desde v1.17.5 — manutenção)
+### Ordem das secções (manutenção — `gerarPdfCompacto`)
 
 **Corpo principal:**
 
 ```
-1. Cabeçalho azul (logo, contactos)
+1. Cabeçalho (logo, contactos)
 2. Tipo de serviço + número do relatório
-3. Resumo executivo (manutenção — não reparação)
-4. Dados do serviço (cliente, equipamento, NIF, periodicidade, horas, data, técnico, assinante)
-5. Pontos de atenção (não conformidades — se existirem)
-6. Checklist de verificação — página dedicada, caber numa A4
-7. Notas adicionais — uma nota por linha (linhasNotasRelatorio)
-8. Fotos (secção "Documentação fotográfica": grelha até 4 por linha em A4; máx. 6 imagens)
-9. Consumíveis e peças (condicional)
+3. Âmbito e limites do serviço
+4. Resumo executivo (manutenção — não reparação)
+5. Dados do serviço (cliente, equipamento, NIF, periodicidade, horas, data, técnico, assinante)
+6. Pontos de atenção (não conformidades — se existirem)
+7. Checklist de verificação — página dedicada, caber numa A4
+8. Notas adicionais — uma nota por linha (linhasNotasRelatorio)
+9. Fotos (secção "Documentação fotográfica": grelha até 4 por linha em A4; máx. 6 imagens)
+10. Consumíveis e peças (condicional)
 ```
 
 **Página final dedicada (`pdf.addPage()`):**
 
 ```
-10. Próximas manutenções agendadas — lista completa (compressão dinâmica de altura de linha)
-11. Declaração de aceitação e compromisso do cliente — imediatamente antes das assinaturas
-12. Bloco de assinaturas (técnico + cliente) ← ÚLTIMO conteúdo antes do rodapé
-13. Rodapé (em todas as páginas)
+11. Próximas manutenções agendadas — lista completa
+12. Declaração de aceitação / receção
+13. Nota legal de colocação no mercado — manutenção de elevador
+14. Decisão de fora de serviço — se existir
+15. Bloco de assinaturas (técnico + cliente) ← último conteúdo antes do rodapé
+16. Rodapé (em todas as páginas)
 ```
 
-**Reparação:** corpo = peças → fotos → notas → checklist; fecho = declaração → assinaturas (sem próximas).
+**Reparação:** corpo = peças → fotos → notas → checklist; fecho = declaração → assinaturas (sem próximas e sem a nota legal de elevador).
 
 **Paridade servidor:** `servidor-cpanel/send-email.php` (FPDF) deve espelhar a mesma ordem e regras de paginação.
 
 ### Regras de paginação:
 - Checklist: `SetAutoPageBreak(false)` na página da checklist; fonte/altura de linha compactas. Rótulos à direita por extenso (`rotuloRespostaPdf`: ANALISADO, EXECUTADO, …); teste com carga «2 CICLOS»; coluna de 38 mm no jsPDF e no FPDF
 - Notas: cada linha separada; legado com notas rápidas embutidas é normalizado em `linhasNotasRelatorio`
-- Página final: próximas + declaração + assinaturas tentam ficar juntas; altura de linha da tabela de próximas reduz-se (7→4 mm) para caber a lista completa
-- As assinaturas são SEMPRE o último bloco de conteúdo
+- Página final: próximas, declaração e, no elevador, nota legal e decisão de fora de serviço, ficam antes das assinaturas. A altura de linha da tabela de próximas reduz-se para caber a lista completa
+- As assinaturas são o último bloco de conteúdo
 
-### Razão da regra (v1.17.5):
-O cliente vê primeiro o **planeamento futuro** (próximas datas), depois a **declaração legal**, e só no fim **assina** confirmando que leu tudo. A declaração fica sempre imediatamente antes das assinaturas.
+### Razão da ordem
+O cliente vê o planeamento e os textos de fecho antes de assinar. No elevador, a nota legal e a decisão de fora de serviço, quando existem, ficam entre a declaração e as assinaturas.
 
 ## ⚠ CÁLCULO DE DATAS FUTURAS — Próximas Manutenções
 
@@ -477,8 +480,8 @@ O cliente vê primeiro o **planeamento futuro** (próximas datas), depois a **de
 
 **Próximas manutenções** — duas fontes, por ordem:
 
-1. **Manutenção concluída** + lista `manutencoes` disponível → **`listProximasAgendaPeriodicas`** (slots abertos na BD, até 12). Espelha conflitos entre equipamentos e dias úteis já aplicados na agenda.
-2. **Caso contrário** (wizard antes de gravar, montagem, sem slots abertos) → **`computarProximasDatas()`** a partir de `dataExecucao` + `periodicidade`.
+1. **Manutenção concluída** + lista `manutencoes` disponível → **`listProximasAposExecucao`**: o primeiro slot com data posterior à execução, até 12, incluindo manutenções já concluídas no histórico. Não são só os slots abertos.
+2. **Caso contrário** (pré-visualização, montagem, nenhum slot) → **`computarProximasDatas()`** a partir de `dataExecucao` + `periodicidade`.
 
 **Não** chamar `computarProximasDatas` directamente nos componentes — usar sempre `buildProximasManutencoesManutencao` / `buildRelatorioManutencaoPdfArgs`.
 

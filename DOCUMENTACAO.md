@@ -1,6 +1,6 @@
 # AT_Manut — Documentação Técnica
 
-**Versão:** ver `src/config/version.js` · **Última revisão estrutural:** 2026-10-09
+**Versão:** ver `src/config/version.js` · **Última revisão estrutural:** 2026-12-17
 
 > Nota de continuidade entre agentes/modelos:
 > - não existe memória global automática entre chats;
@@ -13,13 +13,13 @@
 
 Aplicação web PWA para gestão de manutenções preventivas e reparações de equipamentos Navel (elevadores, compressores, geradores, equipamentos de trabalho em altura). Dois perfis de utilizador com permissões bem separadas.
 
-**Plano de fluxos e anti-redundância (campo / tablet):** `docs/PLANO-FLUXOS-EXECUCAO.md`.
+O assistente e a correcção estão descritos na secção 7. `docs/PLANO-FLUXOS-EXECUCAO.md` guarda decisões de Março de 2026; não substitui esta secção.
 
 ### Três fluxos de negócio principais
 
 | Tipo | `tipo` / módulo | Descrição | Consequência |
 |------|-----------------|-----------|--------------|
-| **Montagem** | `montagem` | Instalação de equipamento nas instalações do cliente | Cria as primeiras manutenções periódicas para os próximos 2 anos |
+| **Montagem** | `montagem` | Instalação de equipamento nas instalações do cliente | Cria as primeiras manutenções periódicas no horizonte de `THREE_YEARS_MS` em `agendaDomain.js` (cerca de 3 anos) |
 | **Manutenção periódica** | `periodica` | Manutenção de conformidade às periodicidades legais | Recalcula as manutenções futuras a partir da data de conclusão |
 | **Reparação** | `Reparações` | Intervenção corretiva (avaria, chamada de serviço, aviso ISTOBAL) | Gera relatório individual; avisos ISTOBAL integram o resumo mensal faturável |
 
@@ -120,7 +120,7 @@ c:\Cursor_Projetos\NAVEL\AT_Manut\
 │   │   ├── Dashboard.jsx / .css        # KPIs, "O meu dia", alertas, card Próximas (6 meses), card reparações
 │   │   ├── Clientes.jsx / .css         # CRUD + badge "Sem email"
 │   │   ├── Equipamentos.jsx / .css     # Hierarquia Cat→Sub→Máq, QR, Histórico PDF; recebe ?maquina=ID
-│   │   ├── Manutencoes.jsx / .css      # Lista, filtros, execução (wizard 7 passos)
+│   │   ├── Manutencoes.jsx / .css      # Lista, filtros, execução (assistente de 8 passos; 10 no KAESER)
 │   │   ├── Reparacoes.jsx / .css       # Lista, filtros, execução multi-dia, relatório, mensal ISTOBAL
 │   │   ├── Agendamento.jsx / .css      # Nova manutenção (pipeline cascata)
 │   │   ├── Calendario.jsx / .css       # Vista mensal
@@ -191,6 +191,8 @@ c:\Cursor_Projetos\NAVEL\AT_Manut\
 3. JWT guardado em `sessionStorage` (chave: `atm_api_token`)
 4. `ProtectedRoute.jsx` verifica token em cada rota protegida
 5. Sessão termina ao fechar a janela do browser
+6. O JWT expira ao fim de 8 horas (`JWT_TTL` em `config.php`). Em cada pedido autenticado a API relê a conta: se estiver inactiva, a sessão acaba; o papel usado é o da base de dados, não o que ficou gravado no token
+7. Depois de 8 passwords erradas para o mesmo endereço e a mesma conta, ou 40 para o mesmo endereço, em 15 minutos, o login responde 429. A mensagem não diz se o utilizador existe. Se o disco temporário não gravar o contador, o login não fica bloqueado por isso
 
 ### Roles
 
@@ -345,18 +347,25 @@ As passwords não são publicadas. Estão na base de dados, em hash. Contas cria
 ## 7. Fluxos de negócio
 
 ### Fluxo de execução de manutenção
-1. Manutenção pendente → botão "Executar" (`.btn-executar-manut`)
-2. `ExecutarManutencaoModal` abre com:
-   - Checklist de conformidade (itens da subcategoria)
-   - Campo técnico (select)
-   - Nome do assinante
-   - Canvas de assinatura digital
-   - Fotos: chapa de identificação ao confirmar a série, e pelo menos mais uma do equipamento e do local (aviso amarelo até OK)
-   - Horas de serviço (opcional)
-3. Submit → valida checklist + assinatura → guarda relatório + atualiza manutenção
-4. **Assinatura em 2 passos (opcional):** Se a assinatura não for recolhida no momento, o status fica `pendenteAssinatura`. O modal `RecolherAssinaturaModal` permite recolher a assinatura posteriormente.
-5. **Se periódica:** `recalcularPeriodicasAposExecucao` recalcula próximas 2 anos
-6. **Se email disponível:** envia relatório PDF por email automaticamente
+
+A execução nova abre `ExecutarManutencaoModal` em passos (`STEP_LABELS_BASE` / `STEP_LABELS_KAESER` em `execWizardHelpers.js`):
+
+| Passos | Quando |
+|--------|--------|
+| 8 — Confirmação, Checklist, Observações, Fotografias, Técnico, Cliente, Assinatura, Finalizar | Execução que não é o pipeline KAESER |
+| 10 — os mesmos, com **Horas e fase KAESER** e **Consumíveis** a seguir à confirmação | Manutenção periódica KAESER, e não é uma correcção |
+
+- **Confirmação.** O número de série tem de ser confirmado. Se a resposta não for `desconhecido`, a foto da chapa é obrigatória (câmara ou galeria). A câmara grava também uma cópia no telemóvel (`guardarFotoNoDispositivo`); a galeria não. A imagem que entra no relatório é a já comprimida. Equipamento com contador de horas, fora do pipeline KAESER, pede a leitura neste passo. No KAESER essa leitura é o passo seguinte.
+- **Checklist.** Não volta a pedir a foto da chapa. No elevador, se ela faltar, o texto manda voltar ao passo 1. Não há «Marcar todos» nos pontos: cada ponto é uma resposta. Nos pontos correntes do elevador há o atalho «Executado, sem anomalia»; nos pontos de segurança a execução e a observação preenchem-se à parte.
+- **Fotografias.** Pelo menos mais uma imagem do equipamento e do local. A chapa não conta para essa imagem. Máximo 6, com a chapa na primeira posição.
+- **Assinatura.** Para concluir com assinatura, o nome e a assinatura digital do cliente são obrigatórios. O administrador pode **Guardar sem ass.** O técnico não avança deste passo sem assinatura.
+- **Fecho.** **Gravar** conclui sem enviar email. **Enviar** grava e envia. Sem endereço de email, o envio pára e indica usar Gravar. O administrador tem ainda **Guardar sem ass.**
+
+**Correcção de um relatório já gravado** (`adminEdit` ou `quickEdit`): o mesmo modal, sem a barra de passos e sem rascunho. Gravar não exige foto da chapa, foto do equipamento e do local, nem leitura do contador, e não envia email. Se as fotografias ainda não tiverem carregado, a gravação pára para não as substituir por uma lista vazia. Num elevador já assinado pelo cliente, a gravação cria um aditamento e mantém o relatório e a assinatura originais.
+
+**Assinatura em falta:** a manutenção pode ficar `concluida` com relatório por assinar (`assinadoPeloCliente` falso). A lista mostra «Pend. assinatura» e o botão «Recolher assinatura». `RecolherAssinaturaModal` grava o nome e a assinatura nesse relatório. **Enviar relatório**, nessa janela, não grava outra assinatura: pede o envio.
+
+**Se periódica:** `recalcularPeriodicasAposExecucao` recalcula o horizonte de `THREE_YEARS_MS` (cerca de 3 anos).
 
 ### Reagendamento automático
 Após execução de qualquer manutenção (montagem ou periódica):
@@ -370,7 +379,7 @@ Após execução de qualquer manutenção (montagem ou periódica):
 
 Ordem canónica — **não alterar** sem rever `.cursor/rules/at-manut-workflow.mdc` e testar PDF browser + FPDF email. Desde **v1.17.5**, o bloco de fecho vive numa **página final dedicada**: **próximas manutenções (lista completa) → declaração → nota legal (elevador) → decisão de fora de serviço (se existir) → assinaturas**.
 
-| # | Secção | Condicional? | Notas (v1.17.5) |
+| # | Secção | Condicional? | Notas |
 |---|--------|-------------|-----------------|
 | 1 | Cabeçalho (logo, contactos) | Não | |
 | 2 | Tipo de serviço + nº relatório | Não | Elevador periódico: «Relatório de Manutenção Preventiva» |
@@ -395,7 +404,7 @@ Ordem canónica — **não alterar** sem rever `.cursor/rules/at-manut-workflow.
 
 ### Cálculo das datas futuras no PDF/email
 
-As datas mostradas na secção "Próximas Manutenções Agendadas" são **computadas em tempo real** via `relatorioManutencaoPayload.js` → `buildProximasManutencoesManutencao()` → `computarProximasDatas()` (`diasUteis.js`), partindo da data de execução do relatório e da periodicidade (`maquina.periodicidadeManut` ou `manutencao.periodicidade` em montagem). Não dependem dos registos na base de dados.
+As datas da secção "Próximas Manutenções Agendadas" saem de `buildProximasManutencoesManutencao()` (`relatorioManutencaoPayload.js`). Manutenção **concluída** com a lista de manutenções: o primeiro slot cronológico com data posterior à execução (`listProximasAposExecucao`), incluindo concluídas já registadas. Sem essa lista (pré-visualização, montagem, ou nenhum slot): `computarProximasDatas()` a partir da data de execução e da periodicidade. Detalhe em [`docs/AGENDA-PERIODICA-E-PROXIMAS.md`](docs/AGENDA-PERIODICA-E-PROXIMAS.md).
 
 **Callers:** `Manutencoes.jsx`, `Clientes.jsx`, `EnviarEmailModal.jsx`, `ExecutarManutencaoModal.jsx` (pré-visualização + envio), `emailService.js`. No wizard, a pré-visualização PDF usa a mesma data de execução que o painel «Revisão» (`form.dataRealizacao` / `form.adminDataExecucao`).
 
@@ -428,7 +437,7 @@ As datas mostradas na secção "Próximas Manutenções Agendadas" são **comput
 - **`api/send-email.php`** (e `send-report.php`) — envio de correio.
 
 **Tipos de email (`send-email.php`):**
-- `relatorio` — PDF FPDF + corpo HTML após execução (manutenção ou reparação). O browser envia JSON estruturado (`resumo_executivo_json`, checklist, fotos base64, próximas datas, peças, declaração, `quick_notes_json`). **Corpo HTML (v1.17.5):** texto fixo em UTF-8 literal; dados dinâmicos via `atm_html_esc()`; MIME `base64` em `text/plain` + `text/html` (acentos correctos, sem `&ccedil;` visível); preheader, resumo, dados, não conformidades, notas (lista), peças, fotos, mini-tabela de 4 próximas datas, CTA de contacto.
+- `relatorio` — PDF FPDF + corpo HTML após execução (manutenção ou reparação). Exige o JWT da sessão (`auth_token`). O browser envia JSON estruturado (`resumo_executivo_json`, checklist, próximas datas, peças, declaração, `quick_notes_json`). Se o relatório já tem id, o pedido vai com `anexos_na_base=1` e **sem** fotografias nem assinaturas; `send-email.php` lê-as na base de dados. Sem id, essas imagens seguem no pedido. Se `quick_notes_json` faltar, o PHP usa a lista por defeito e o envio não aborta. **Corpo HTML:** texto fixo em UTF-8 literal; dados dinâmicos via `atm_html_esc()`; MIME `base64` em `text/plain` + `text/html`; preheader, resumo, dados, não conformidades, notas (lista), peças, fotos (até 6), assinatura, mini-tabela das 4 primeiras próximas datas, CTA de contacto.
 - `lembrete` — lembrete de conformidade (cron)
 
 Ver também: `servidor-cpanel/INSTRUCOES_CPANEL.md`, `docs/FOTOS-PDF-EMAIL-LIMITES.md`.

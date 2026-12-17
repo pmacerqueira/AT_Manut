@@ -50,12 +50,13 @@ lê com `getenv()`" sem alterar o `config.php` da API.
 │                                          gerado pelo migrador; bloqueado pelo FilesMatch
 ├── config.deploy-secrets.php.disabled-… ← fallback LEGADO arquivado
 │                                          (bloqueado pelo FilesMatch)
-└── atm_report_auth.secret.php           ← mecanismo separado para
-                                           ATM_REPORT_AUTH_TOKEN
+└── atm_report_auth.secret.php           ← cron HTTP: ATM_CRON_TOKEN
+                                           (gerado por gen:report-auth)
 ```
 
 **Bloqueado por `FilesMatch` (HTTP 403):**
 `test-*.php`, `teste-*.php`, `clear-cache.php`, `ingest-istobal-retro.php`,
+`bulk-*.php`, `parse-istobal-email.php`,
 `config.deploy-secrets.php(.disabled-*)`, `config.cli-env.php`,
 `atm_report_auth.secret.php`, `.htaccess.bak-*`.
 
@@ -169,7 +170,8 @@ Resumo:
 | `ATM_DB_NAME` | idem | Nome da BD |
 | `ATM_JWT_SECRET` | `data.php`, `auth/login` | **Sensível**, ≥ 32 chars |
 | `ATM_TAXONOMY_TOKEN` | `taxonomy-nodes.php` | **Igual** ao `taxonomy_auth_token` do navel-site `documentos-api-config.php` |
-| `ATM_REPORT_AUTH_TOKEN` | `send-email/report/log-receiver` | Tem mecanismo paralelo em `atm_report_auth.secret.php` |
+| `ATM_CRON_TOKEN` | `cron-alertas.php` por HTTP | Preferido. `npm run gen:report-auth` grava-o em `atm_report_auth.secret.php` (não vai para o Git). Cabeçalho `X-Cron-Token` ou query `token` |
+| `ATM_REPORT_AUTH_TOKEN` | só o cron HTTP, e só se `ATM_CRON_TOKEN` não existir | Email, relatórios e logs **não** usam este valor. Não o meter no build |
 | `ATM_NAVEL_DOC_INTEGRATION_TOKEN` | `navel-doc-lib.php` | **Igual** ao `at_integration_bearer` do navel-site |
 | `ATM_NAVEL_DOCUMENTOS_API_URL` | idem | Opcional (default deduzido) |
 | `ATM_ISTOBAL_WEBHOOK_TOKEN` | `istobal-webhook.php` | **Sensível** |
@@ -244,8 +246,9 @@ Ver `navel-site/docs/INTEGRACAO-BIBLIOTECA-AT-MANUT.md` e
 - [ ] Rodar `ATM_JWT_SECRET` (todos os técnicos têm de fazer login outra vez).
 - [ ] Rodar `ATM_TAXONOMY_TOKEN` e `ATM_NAVEL_DOC_INTEGRATION_TOKEN`
       — **sincronizar no `documentos-api-config.php` do navel-site** no mesmo momento.
-- [ ] Rodar `ATM_REPORT_AUTH_TOKEN` (`npm run gen:report-auth` no AT_Manut
-      + rebuild + redeploy + colocar valor no fallback, regerar `.htaccess`).
+- [ ] Rodar `ATM_CRON_TOKEN` (`npm run gen:report-auth` no AT_Manut,
+      enviar `atm_report_auth.secret.php` ou regerar o `.htaccess`,
+      e actualizar o agendamento). Não faz parte do build da aplicação.
 - [ ] Apagar `.htaccess.bak-*` com mais de 60 dias (manter sempre pelo
       menos os 2 mais recentes).
 - [ ] Correr `node scripts/cpanel-audit-crosssite.mjs` e arquivar output.
