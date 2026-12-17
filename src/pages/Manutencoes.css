@@ -1915,6 +1915,15 @@ body.modo-campo .wizard-body::-webkit-scrollbar-thumb:hover {
     order: -1;
     justify-content: center;
   }
+  .wizard-footer--correcao .wizard-footer-actions {
+    flex-wrap: wrap;
+  }
+  .wizard-footer--correcao .wizard-footer-actions .btn-enviar-relatorio,
+  .wizard-footer--correcao .wizard-footer-actions .btn-gravar-sucesso {
+    flex: 1 1 100%;
+    justify-content: center;
+    min-height: 3rem;
+  }
   .wizard-preview-iframe {
     height: 40vh;
     min-height: 250px;

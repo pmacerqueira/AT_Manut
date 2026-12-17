@@ -984,6 +984,11 @@ export default function Manutencoes() {
                 <FileDown size={16} />
               </button>
             )}
+            {rel && !rel.enviadoParaCliente?.email && (
+              <button type="button" className="icon-btn secondary" onClick={() => abrirModalEmail(m)} title="Enviar relatório por email" aria-label="Enviar relatório por email">
+                <Mail size={16} />
+              </button>
+            )}
             <ActionsOverflow id={m.id} openId={overflowAberto} setOpenId={setOverflowAberto} items={[
               ...(rel ? [{ icon: <Mail size={14} />, label: 'Enviar por email', onClick: () => abrirModalEmail(m) }] : []),
               ...(isAdmin && isConcluida && rel
@@ -1107,6 +1112,11 @@ export default function Manutencoes() {
                 onClick={() => setModalExecucao({ manutencao: m, maquina: maq })}
               >
                 <Play size={14} /> Continuar
+              </button>
+            )}
+            {isConcluida && rel && !rel.enviadoParaCliente?.email && (
+              <button type="button" className="mc-btn-primary" onClick={() => abrirModalEmail(m)}>
+                <Mail size={14} /> Enviar
               </button>
             )}
             <div className="mc-icons">
@@ -1792,6 +1802,11 @@ export default function Manutencoes() {
         <ExecutarManutencaoModal
           isOpen
           onClose={() => setModalExecucao(null)}
+          onPedidoEnvio={() => {
+            const alvo = modalExecucao.manutencao
+            setModalExecucao(null)
+            if (alvo) abrirModalEmail(alvo)
+          }}
           manutencao={modalExecucao.manutencao}
           maquina={modalExecucao.maquina}
           quickEdit={!!modalExecucao.quickEdit}
@@ -1803,6 +1818,11 @@ export default function Manutencoes() {
           isOpen
           adminEdit
           onClose={() => setModalAdminEdit(null)}
+          onPedidoEnvio={() => {
+            const alvo = modalAdminEdit.manutencao
+            setModalAdminEdit(null)
+            if (alvo) abrirModalEmail(alvo)
+          }}
           manutencao={modalAdminEdit.manutencao}
           maquina={modalAdminEdit.maquina}
         />
@@ -1812,6 +1832,11 @@ export default function Manutencoes() {
         <RecolherAssinaturaModal
           isOpen
           onClose={() => setModalRecolherAssinatura(null)}
+          onPedidoEnvio={() => {
+            const alvo = modalRecolherAssinatura.manutencao
+            setModalRecolherAssinatura(null)
+            if (alvo) abrirModalEmail(alvo)
+          }}
           manutencao={modalRecolherAssinatura.manutencao}
           maquina={modalRecolherAssinatura.maquina}
         />

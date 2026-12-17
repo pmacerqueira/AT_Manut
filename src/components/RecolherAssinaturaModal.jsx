@@ -4,7 +4,7 @@ import { useData } from '../context/DataContext'
 import { useAuth } from '../context/AuthContext'
 import { logger } from '../utils/logger'
 import SignaturePad from './SignaturePad'
-import { PenLine, X, Bookmark, Upload } from 'lucide-react'
+import { PenLine, X, Bookmark, Upload, Mail } from 'lucide-react'
 import { formatDataAzores } from '../utils/datasAzores'
 import { resolveDeclaracaoClienteForMaquina } from '../constants/relatorio'
 
@@ -18,7 +18,7 @@ function assinaturaUploadAceite(file) {
   return /\.(png|jpe?g|webp)$/.test(n)
 }
 
-export default function RecolherAssinaturaModal({ isOpen, onClose, onGuardada, manutencao, maquina }) {
+export default function RecolherAssinaturaModal({ isOpen, onClose, onGuardada, onPedidoEnvio, manutencao, maquina }) {
   const { updateRelatorio, addRelatorio, getRelatorioByManutencao, clientes, updateCliente, getSubcategoria, getCategoria } = useData()
   const { showToast } = useToast()
   const { isAdmin } = useAuth()
@@ -29,6 +29,8 @@ export default function RecolherAssinaturaModal({ isOpen, onClose, onGuardada, m
   const [padInitialOverride, setPadInitialOverride] = useState(null)
   const [erro, setErro] = useState('')
   const [key, setKey] = useState(0)
+  const [aGravar, setAGravar] = useState(false)
+  const [prontaParaEnvio, setProntaParaEnvio] = useState(false)
 
   const rel = manutencao ? getRelatorioByManutencao(manutencao.id) : null
   const cliente = clientes.find(c => c.nif === maquina?.clienteNif) ?? null
@@ -42,6 +44,12 @@ export default function RecolherAssinaturaModal({ isOpen, onClose, onGuardada, m
       setKey(k => k + 1)
     }
   }, [isOpen, manutencao?.id, rel?.nomeAssinante, cliente?.nomeContacto, cliente?.assinaturaContacto])
+
+  useEffect(() => {
+    if (!isOpen) return
+    setAGravar(false)
+    setProntaParaEnvio(false)
+  }, [isOpen, manutencao?.id])
 
   const handlePadChange = useCallback((sig) => {
     setAssinaturaDigital(sig)
@@ -93,7 +101,7 @@ export default function RecolherAssinaturaModal({ isOpen, onClose, onGuardada, m
     logger.action('RecolherAssinaturaModal', 'guardarAssinaturaContacto', `Assinatura guardada para cliente ${maquina.clienteNif}`)
   }, [assinaturaDigital, maquina?.clienteNif, updateCliente, showToast])
 
-  const handleConfirmar = useCallback(() => {
+  const handleConfirmar = useCallback(async () => {
     setErro('')
     if (!nomeAssinante.trim()) {
       setErro('Indique o nome do cliente que assina o relatório.')
@@ -103,6 +111,7 @@ export default function RecolherAssinaturaModal({ isOpen, onClose, onGuardada, m
       setErro('A assinatura digital do cliente é obrigatória.')
       return
     }
+    setAGravar(true)
     try {
       const dataAssinatura = manutencao.data
         ? `${manutencao.data}T12:00:00.000Z`
@@ -115,34 +124,39 @@ export default function RecolherAssinaturaModal({ isOpen, onClose, onGuardada, m
         dataAssinatura,
       }
 
+      let envio = null
       if (rel) {
-        updateRelatorio(rel.id, payload)
+        envio = updateRelatorio(rel.id, payload)
         logger.action('RecolherAssinaturaModal', 'assinar',
           `Assinatura recolhida — ${rel.numeroRelatorio} — por "${nomeAssinante.trim()}" (data: ${manutencao.data})`,
           { manutencaoId: manutencao.id, relatorioId: rel.id, nomeAssinante: nomeAssinante.trim() }
         )
       } else {
-        addRelatorio({
+        const criado = addRelatorio({
           manutencaoId: manutencao.id,
           dataCriacao: dataAssinatura,
           ...payload,
         })
+        envio = criado?.envio
         logger.action('RecolherAssinaturaModal', 'criarEAssinar',
           `Relatório criado e assinado — por "${nomeAssinante.trim()}" (data: ${manutencao.data})`,
           { manutencaoId: manutencao.id, nomeAssinante: nomeAssinante.trim() }
         )
       }
+      if (envio && typeof envio.then === 'function') await envio
 
-      showToast('Dados gravados com sucesso.', 'success', 5000)
       onGuardada?.(nomeAssinante.trim())
-      onClose?.()
+      setProntaParaEnvio(true)
+      showToast('Assinatura gravada.', 'success', 5000)
     } catch (err) {
       logger.error('RecolherAssinaturaModal', 'assinar',
         `Erro ao gravar assinatura: ${err.message}`,
         { relatorioId: rel?.id, stack: err.stack?.slice(0, 400) })
       setErro('Erro ao gravar assinatura. Tente novamente.')
+    } finally {
+      setAGravar(false)
     }
-  }, [nomeAssinante, assinaturaDigital, rel, manutencao, updateRelatorio, addRelatorio, showToast, onClose, onGuardada])
+  }, [nomeAssinante, assinaturaDigital, rel, manutencao, updateRelatorio, addRelatorio, showToast, onGuardada])
 
   if (!isOpen || !manutencao || !maquina) return null
 
@@ -250,10 +264,23 @@ export default function RecolherAssinaturaModal({ isOpen, onClose, onGuardada, m
         </div>
 
         <div className="form-actions">
-          <button type="button" className="btn secondary" onClick={onClose}>Cancelar</button>
-          <button type="button" className="btn" onClick={handleConfirmar}>
-            <PenLine size={15} /> Confirmar assinatura
-          </button>
+          {prontaParaEnvio ? (
+            <>
+              <button type="button" className="btn secondary" onClick={onClose}>Fechar</button>
+              {onPedidoEnvio && (
+                <button type="button" className="btn" onClick={onPedidoEnvio}>
+                  <Mail size={15} /> Enviar relatório
+                </button>
+              )}
+            </>
+          ) : (
+            <>
+              <button type="button" className="btn secondary" onClick={onClose} disabled={aGravar}>Cancelar</button>
+              <button type="button" className="btn" onClick={handleConfirmar} disabled={aGravar}>
+                <PenLine size={15} /> {aGravar ? 'A gravar…' : 'Confirmar assinatura'}
+              </button>
+            </>
+          )}
         </div>
       </div>
     </div>

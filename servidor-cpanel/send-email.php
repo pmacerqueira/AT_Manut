@@ -242,6 +242,8 @@ $cliente_morada         = $g('cliente_morada');
 $tipo_intervencao       = $g('tipo_intervencao');
 $periodicidade_label    = $g('periodicidade_label');
 $data_agendamento       = $g('data_agendamento');
+$anexos_na_base         = $g('anexos_na_base') === '1';
+$relatorio_id_mail      = $g('relatorio_id');
 
 // Auth — sessão da aplicação. O segredo partilhado já não autoriza envio.
 $__userAuth = __DIR__ . '/atm_user_auth.php';
@@ -498,6 +500,33 @@ if ($pecas_usadas_json) {
     if (is_array($dec)) $pecas_list = $dec;
 }
 
+// Fotos e assinaturas: quando o browser pede anexos_na_base, lêem-se da base.
+// O pedido deixa de transportar as imagens (o alojamento cortava esse POST
+// e o email não saía). Não altera o que já está gravado.
+if ($anexos_na_base) {
+    try {
+        $loaded = atm_mail_load_anexos($manutencao_tipo, $relatorio_id_mail, $num_rel, $tecnico);
+    } catch (Throwable $e) {
+        _dbg('ANEXOS-BASE fail');
+        http_response_code(422);
+        echo json_encode(['ok' => false, 'message' => 'Não foi possível ler a assinatura no servidor. O email não foi enviado.']);
+        exit;
+    }
+    if ($loaded === null) {
+        http_response_code(422);
+        echo json_encode(['ok' => false, 'message' => 'Relatório não encontrado no servidor. O email não foi enviado.']);
+        exit;
+    }
+    if ($loaded['assinatura_b64'] !== '') $assinatura_b64 = $loaded['assinatura_b64'];
+    if ($loaded['photos_json'] !== '' && $loaded['photos_json'] !== '[]') $photos_json = $loaded['photos_json'];
+    if ($loaded['tecnico_sig_b64'] !== '') $tecnico_sig_b64 = $loaded['tecnico_sig_b64'];
+    if ($assinado_por !== '' && $assinatura_b64 === '') {
+        http_response_code(422);
+        echo json_encode(['ok' => false, 'message' => 'A assinatura do cliente não está no servidor. O email não foi enviado.']);
+        exit;
+    }
+}
+
 // Fotos: o JS envia raw base64 (sem "data:image/jpeg;base64," prefix) para
 // contornar regras ModSecurity que bloqueiam data: URIs. Reconstruir aqui.
 $photos = [];
@@ -522,6 +551,9 @@ if (!defined('ATM_MAX_FOTOS_RELATORIO')) {
 $photos_total_for_note = count($photos);
 if (count($photos) > ATM_MAX_FOTOS_RELATORIO) {
     $photos = array_slice($photos, 0, ATM_MAX_FOTOS_RELATORIO);
+}
+if ($anexos_na_base) {
+    $n_fotos = count($photos);
 }
 
 // Assinatura digital do cliente: raw base64 (PNG do canvas) → binário
@@ -837,6 +869,67 @@ function detect_image_format($bin) {
     if ($h === '89504e470d0a1a0a') return ['ext' => '.png', 'type' => 'PNG'];
     if (substr($h, 0, 6) === 'ffd8ff') return ['ext' => '.jpg', 'type' => 'JPEG'];
     return null;
+}
+
+function atm_mail_raw_b64($value) {
+    $value = trim((string)$value);
+    if ($value === '') return '';
+    if (strncmp($value, 'data:', 5) === 0) {
+        $comma = strpos($value, ',');
+        if ($comma === false) return '';
+        $value = substr($value, $comma + 1);
+    }
+    return preg_replace('/\s+/', '', $value) ?? '';
+}
+
+function atm_mail_token_ok($value) {
+    return $value !== '' && preg_match('/^[A-Za-z0-9._-]{1,40}$/', $value) === 1;
+}
+
+/**
+ * Lê assinatura e fotografias já gravadas. Não escreve na base.
+ * @return array{assinatura_b64:string,photos_json:string,tecnico_sig_b64:string}|null
+ */
+function atm_mail_load_anexos($tipo, $id, $numero, $tecnicoNome) {
+    $table = $tipo === 'reparacao' ? 'relatorios_reparacao' : 'relatorios';
+    $cfg = __DIR__ . '/config.php';
+    $db = __DIR__ . '/db.php';
+    if (!is_file($cfg) || !is_file($db)) return null;
+    require_once $cfg;
+    require_once $db;
+    if (!function_exists('get_pdo')) return null;
+    $pdo = get_pdo();
+    $row = null;
+    if (atm_mail_token_ok($id)) {
+        $st = $pdo->prepare("SELECT assinatura_digital, fotos, tecnico FROM `$table` WHERE id = ? LIMIT 1");
+        $st->execute([$id]);
+        $found = $st->fetch(PDO::FETCH_ASSOC);
+        if ($found) $row = $found;
+    }
+    if (!$row && atm_mail_token_ok($numero)) {
+        $st = $pdo->prepare("SELECT assinatura_digital, fotos, tecnico FROM `$table` WHERE numero_relatorio = ? LIMIT 1");
+        $st->execute([$numero]);
+        $found = $st->fetch(PDO::FETCH_ASSOC);
+        if ($found) $row = $found;
+    }
+    if (!$row) return null;
+    $fotos = $row['fotos'] ?? '[]';
+    if (is_array($fotos)) $fotos = json_encode($fotos);
+    if (!is_string($fotos) || $fotos === '') $fotos = '[]';
+    $tecSig = '';
+    $nomeTec = trim((string)($row['tecnico'] ?? ''));
+    if ($nomeTec === '') $nomeTec = trim((string)$tecnicoNome);
+    if ($nomeTec !== '') {
+        $st = $pdo->prepare('SELECT assinatura_digital FROM tecnicos WHERE nome = ? AND ativo = 1 LIMIT 1');
+        $st->execute([$nomeTec]);
+        $tec = $st->fetch(PDO::FETCH_ASSOC);
+        if ($tec) $tecSig = atm_mail_raw_b64($tec['assinatura_digital'] ?? '');
+    }
+    return [
+        'assinatura_b64' => atm_mail_raw_b64($row['assinatura_digital'] ?? ''),
+        'photos_json' => $fotos,
+        'tecnico_sig_b64' => $tecSig,
+    ];
 }
 
 // -- Helper: converte imagem binária para JPEG fundo branco (seguro para FPDF) --
