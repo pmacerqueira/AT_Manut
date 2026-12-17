@@ -217,6 +217,8 @@ export default function ExecutarManutencaoModal({ isOpen, onClose, manutencao, m
   /** Evita repetir bootstrap do formulário para o mesmo `manutencaoAtual.id`. */
   const bootstrappedIdRef = useRef(null)
   const hidrateFalhouRef = useRef(null)
+  const abertoRef = useRef(false)
+  abertoRef.current = isOpen
   /** Re-bootstrap quando o relatório (checklist gravada) aparece ou muda no estado. */
   const bootstrapRelSigRef = useRef('')
   const modalRef = useRef(null)
@@ -1913,8 +1915,12 @@ export default function ExecutarManutencaoModal({ isOpen, onClose, manutencao, m
     gravar(true)
   }
 
-  const handleAdminEditSave = () => {
+  const handleAdminEditSave = async () => {
     if (!manutencaoAtual || !maq || !rel) return
+    if (fotoCarregando) {
+      avisarBloqueio('Espere que a fotografia termine de ser preparada antes de gravar.')
+      return
+    }
     setErroChecklist('')
     setErroAssinatura('')
     if (!form.tecnico) {
@@ -1977,6 +1983,29 @@ export default function ExecutarManutencaoModal({ isOpen, onClose, manutencao, m
     // foto do equipamento/local nem leitura do contador. Essas exigências
     // ficam na primeira execução (validateStep e gravar).
 
+    let fotosParaGuardar = fotos
+    if (rel.listaSemAnexos) {
+      showGlobalLoading()
+      let full = null
+      try {
+        full = await garantirRelatorioCompleto(rel)
+      } finally {
+        hideGlobalLoading()
+      }
+      if (!abertoRef.current) return
+      if (!full?.id) {
+        avisarBloqueio('As fotografias deste relatório ainda não carregaram. Feche e volte a abrir antes de gravar, para não as apagar.')
+        return
+      }
+      const guardadas = (Array.isArray(full.fotos) ? full.fotos : []).filter(Boolean)
+      const locais = (Array.isArray(fotos) ? fotos : []).filter(Boolean)
+      const juntas = [...guardadas]
+      for (const f of locais) {
+        if (!juntas.includes(f)) juntas.push(f)
+      }
+      fotosParaGuardar = juntas
+    }
+
     const relJaNoCliente = isRelatorioEnviadoAoCliente(rel)
     const decisaoEmailCorrecao = relJaNoCliente ? { acao: 'manter' } : aplicarDestinatarioAceite(rel, emailDestinatario)
     const gravarEmailCorrecao = decisaoEmailCorrecao.acao === 'gravar'
@@ -2001,7 +2030,7 @@ export default function ExecutarManutencaoModal({ isOpen, onClose, manutencao, m
           ),
         }),
         notas: form.notas.slice(0, 300),
-        fotos: fotosComChapa(fotos, form.fotoChapa, MAX_FOTOS),
+        fotos: fotosComChapa(fotosParaGuardar, form.fotoChapa, MAX_FOTOS),
         tecnico: form.tecnico,
         nomeAssinante: '',
         assinadoPeloCliente: false,
@@ -2033,7 +2062,7 @@ export default function ExecutarManutencaoModal({ isOpen, onClose, manutencao, m
           : null,
       }),
       notas: form.notas.slice(0, 300),
-      fotos: fotosComChapa(fotos, form.fotoChapa, MAX_FOTOS),
+      fotos: fotosComChapa(fotosParaGuardar, form.fotoChapa, MAX_FOTOS),
       tecnico: form.tecnico,
       nomeAssinante: form.nomeAssinante.trim(),
     }

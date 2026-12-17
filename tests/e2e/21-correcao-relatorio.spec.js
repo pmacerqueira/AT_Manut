@@ -161,3 +161,62 @@ test('técnico grava a correção de um compressor sem foto nem horas', async ({
   expect(relUpdate.data?.horasLeituraContador ?? null).toBeNull()
   expect(updates.some(u => u.data?.enviadoParaCliente)).toBe(false)
 })
+
+test('gravar a correção não apaga as fotos se o relatório completo não carregar', async ({ page }) => {
+  const base = buildMc()
+  const data = base.manutencoes[0].data
+  const ano = data.slice(0, 4)
+  const manutencao = {
+    id: 'mt-eda',
+    maquinaId: 'm03',
+    tipo: 'montagem',
+    data,
+    tecnico: 'Paulo Medeiros',
+    status: 'concluida',
+    observacoes: '',
+  }
+  const rel = {
+    id: 'rr-eda',
+    manutencaoId: 'mt-eda',
+    numeroRelatorio: `${ano}.MT.00050`,
+    dataCriacao: `${data}T12:00:00.000Z`,
+    dataAssinatura: null,
+    tecnico: 'Paulo Medeiros',
+    nomeAssinante: '',
+    assinadoPeloCliente: false,
+    assinaturaDigital: null,
+    checklistRespostas: {},
+    notas: 'Verificar as condições da instalação e o arranque das máquinas.',
+    fotos: [],
+    listaSemAnexos: true,
+    ultimoEnvio: { destinatarioAceite: 'ccarepa@edar.pt' },
+  }
+  const fotosGravadas = []
+  page.on('request', (req) => {
+    if (!req.url().includes('data.php') || req.method() !== 'POST') return
+    const body = req.postDataJSON()
+    if (body?.action === 'update' && body?.r === 'relatorios' && body.data && 'fotos' in body.data) {
+      fotosGravadas.push(body.data.fotos)
+    }
+  })
+
+  await setupApiMock(page, {
+    customData: {
+      manutencoes: [...base.manutencoes, manutencao],
+      relatorios: [...base.relatorios, rel],
+    },
+  })
+  await doLoginTecnico(page)
+  await page.goto('/manut/manutencoes?filter=executadas')
+  await page.waitForLoadState('domcontentloaded')
+  await page.getByPlaceholder('Pesquisar cliente, equipamento, técnico, relatório…').fill('KS-003')
+  await page.getByRole('button', { name: 'Expandir todos' }).click()
+  const linha = page.locator('.manutencoes-table tr', { hasText: 'KS-003' })
+  await linha.locator('button[title="Mais acções"]').click()
+  await page.locator('.actions-overflow-menu').getByRole('button', { name: 'Editar' }).click()
+  await expect(page.getByRole('heading', { name: 'Corrigir relatório' })).toBeVisible()
+  await page.getByRole('button', { name: 'Guardar alterações' }).click()
+  await expect(page.getByText('As fotografias deste relatório ainda não carregaram.').first()).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Corrigir relatório' })).toBeVisible()
+  expect(fotosGravadas).toEqual([])
+})

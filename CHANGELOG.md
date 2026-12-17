@@ -9,13 +9,20 @@ Política de continuidade:
 
 ---
 
+## [1.17.51] — 2026-12-17 — Não apagar as fotos ao corrigir
+
+### Correcções
+- **Guardar alterações:** se as fotografias do relatório ainda não tiverem carregado, a gravação pára em vez de substituir as fotos já guardadas por uma lista vazia. Se uma fotografia nova ainda estiver a ser preparada, a gravação também espera.
+
+---
+
 ## [1.17.50] — 2026-12-17 — Corrigir um relatório já gravado
 
 ### Correcções
 - **Guardar alterações:** ao corrigir um relatório que já existe, a gravação deixa de parar por falta de foto do equipamento e do local, por falta das horas do contador ou por falta da foto da chapa. Essas três exigências mantêm-se quando se executa uma manutenção nova. Gravar a correcção continua a não enviar email.
 
 ### Qualidade
-- **456 testes E2E** listados (21 ficheiros). O fluxo de correcção cobre o técnico a gravar um compressor sem fotografias e sem horas do contador.
+- **457 testes E2E** listados (21 ficheiros). O fluxo de correcção cobre o técnico a gravar um compressor sem fotografias e sem horas do contador, e a não apagar fotos que ainda não carregaram.
 
 ---
 
