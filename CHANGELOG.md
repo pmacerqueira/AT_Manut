@@ -9,6 +9,16 @@ Política de continuidade:
 
 ---
 
+## [1.17.56] — 2026-12-17 — Limpar a assinatura fica limpo
+
+### Correcções
+- Uma recuperação atrasada do quadro não volta a desenhar a assinatura depois de Limpar, nem por cima de um traço novo.
+
+### Qualidade
+- **224 testes unitários.**
+
+---
+
 ## [1.17.55] — 2026-12-17 — Fotos novas e traço depois de limpar
 
 ### Correcções
