@@ -12,6 +12,11 @@ export default function SignaturePad({ onChange, disabled, initialImage }) {
   const canvasRef = useRef(null)
   const drawingRef = useRef(false)
   const hasInkRef = useRef(false)
+  const clearedRef = useRef(false)
+  const paintGenRef = useRef(0)
+  const notifiedInitialRef = useRef('')
+  const onChangeRef = useRef(onChange)
+  onChangeRef.current = onChange
   const [isDrawing, setIsDrawing] = useState(false)
   const [locked, setLocked] = useState(false)
   const [hasSigned, setHasSigned] = useState(false)
@@ -72,6 +77,8 @@ export default function SignaturePad({ onChange, disabled, initialImage }) {
     const canvas = canvasRef.current
     if (!canvas || !canvasTemTinta(canvas)) return
     hasInkRef.current = true
+    clearedRef.current = false
+    paintGenRef.current += 1
     setHasSigned(true)
     setStrokeCount(prev => prev + 1)
     onChange?.(canvas.toDataURL('image/png'))
@@ -84,6 +91,7 @@ export default function SignaturePad({ onChange, disabled, initialImage }) {
       return
     }
     hasInkRef.current = true
+    clearedRef.current = false
     setLocked(true)
     onChange?.(canvas.toDataURL('image/png'))
   }, [canvasTemTinta, onChange])
@@ -98,6 +106,8 @@ export default function SignaturePad({ onChange, disabled, initialImage }) {
     const ctx = canvas.getContext('2d')
     ctx.clearRect(0, 0, canvas.width, canvas.height)
     hasInkRef.current = false
+    clearedRef.current = true
+    paintGenRef.current += 1
     drawingRef.current = false
     setLocked(false)
     setHasSigned(false)
@@ -110,13 +120,21 @@ export default function SignaturePad({ onChange, disabled, initialImage }) {
     if (!canvas) return
     let alive = true
     const paint = (ctx, src, w, h) => {
+      const geracao = paintGenRef.current
       const img = new Image()
       img.onload = () => {
-        if (!alive || hasInkRef.current && src === initialImage) return
+        if (!alive || geracao !== paintGenRef.current || drawingRef.current) return
+        const eInicial = src === initialImage
+        if (eInicial && (clearedRef.current || hasInkRef.current)) return
+        if (!eInicial && clearedRef.current) return
         ctx.drawImage(img, 0, 0, w, h)
-        if (src === initialImage && !hasInkRef.current) {
+        if (eInicial && !hasInkRef.current && !clearedRef.current) {
           setHasSigned(true)
           setLocked(true)
+          if (initialImage && notifiedInitialRef.current !== initialImage) {
+            notifiedInitialRef.current = initialImage
+            onChangeRef.current?.(initialImage)
+          }
         }
       }
       img.src = src
@@ -130,9 +148,12 @@ export default function SignaturePad({ onChange, disabled, initialImage }) {
       const nextW = Math.round(w * dpr)
       const nextH = Math.round(h * dpr)
       if (canvas.width === nextW && canvas.height === nextH && canvas.dataset.ready === '1') return
-      let keep = null
+      let copia = null
       if (hasInkRef.current && canvas.width > 0 && canvas.height > 0) {
-        try { keep = canvas.toDataURL('image/png') } catch { keep = null }
+        copia = document.createElement('canvas')
+        copia.width = canvas.width
+        copia.height = canvas.height
+        copia.getContext('2d')?.drawImage(canvas, 0, 0)
       }
       canvas.width = nextW
       canvas.height = nextH
@@ -143,8 +164,11 @@ export default function SignaturePad({ onChange, disabled, initialImage }) {
       ctx.lineWidth = 2
       ctx.lineCap = 'round'
       ctx.lineJoin = 'round'
-      const src = keep || (!hasInkRef.current ? initialImage : null)
-      if (src) paint(ctx, src, w, h)
+      if (copia && !clearedRef.current) {
+        ctx.drawImage(copia, 0, 0, w, h)
+      } else if (!hasInkRef.current && !clearedRef.current && initialImage) {
+        paint(ctx, initialImage, w, h)
+      }
     }
     setupCanvas()
     const ro = new ResizeObserver(setupCanvas)

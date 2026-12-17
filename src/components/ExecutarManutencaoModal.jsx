@@ -214,6 +214,7 @@ export default function ExecutarManutencaoModal({ isOpen, onClose, manutencao, m
   const canvasRef   = useRef(null)
   const drawingRef  = useRef(false)
   const tracoNestaSessaoRef = useRef(false)
+  const fotosSessaoRef = useRef('')
   const lastPosRef  = useRef({ x: 0, y: 0 })
   const fotoInputRef = useRef(null)
   const fotoCameraRef = useRef(null)
@@ -349,6 +350,9 @@ export default function ExecutarManutencaoModal({ isOpen, onClose, manutencao, m
 
   useLayoutEffect(() => {
     if (!isOpen) {
+      tracoNestaSessaoRef.current = false
+      fotosSessaoRef.current = ''
+      setFotos(prev => (prev.length ? [] : prev))
       setExecUiPhase('idle')
       setOpcoesEscolha([])
       setManutencaoAtual(null)
@@ -574,8 +578,15 @@ export default function ExecutarManutencaoModal({ isOpen, onClose, manutencao, m
       comunicacaoUrgenteNota: emissaoDoRelatorio(existingRel)?.comunicacaoUrgenteNota || '',
     }
     setForm(nextForm)
+    const sessaoFotos = `manut:${mid}`
+    const mesmaSessao = fotosSessaoRef.current === sessaoFotos
+    if (!mesmaSessao) {
+      fotosSessaoRef.current = sessaoFotos
+      tracoNestaSessaoRef.current = false
+    }
     setFotos(prev => {
       const base = (nextFotos || []).filter(Boolean)
+      if (!mesmaSessao) return base
       const extra = (prev || []).filter(f => f && !base.includes(f))
       return extra.length ? [...base, ...extra] : base
     })
@@ -1751,7 +1762,7 @@ export default function ExecutarManutencaoModal({ isOpen, onClose, manutencao, m
       if (hCont != null) {
         const horasFicha = horasContadorNaFicha(maq)
         const visitaAntiga = isHistoricoPassado && (
-          !podeActualizarContadorDaFicha(manutencoes, maq.id, manutencaoAtual.id, hoje)
+          !podeActualizarContadorDaFicha(manutencoes, maq.id, manutencaoAtual.id, hoje, getRelatorioByManutencao)
           || (horasFicha != null && hCont < horasFicha)
         )
         if (!visitaAntiga) {
@@ -2184,7 +2195,7 @@ export default function ExecutarManutencaoModal({ isOpen, onClose, manutencao, m
       manutPayload.horasTotais = hContadorAdmin
     }
     updateManutencao(manutencaoAtual.id, manutPayload)
-    if (hContadorAdmin != null && podeActualizarContadorDaFicha(manutencoes, maq.id, manutencaoAtual.id, execNova)) {
+    if (hContadorAdmin != null && podeActualizarContadorDaFicha(manutencoes, maq.id, manutencaoAtual.id, execNova, getRelatorioByManutencao)) {
       updateMaquina(maq.id, { horasServicoAcumuladas: hContadorAdmin, horasTotaisAcumuladas: hContadorAdmin })
     }
 

@@ -412,7 +412,7 @@ export default function Manutencoes() {
       if (temContadorHoras(maq?.subcategoriaId) && form.horasServico !== '') {
         const h = parseHorasContadorForm(form.horasServico)
         const dataVisita = (form.dataExecucao || form.data || '').slice(0, 10)
-        if (h != null && (modal !== 'edit' || podeActualizarContadorDaFicha(manutencoes, mId, form.id, dataVisita))) {
+        if (h != null && (modal !== 'edit' || podeActualizarContadorDaFicha(manutencoes, mId, form.id, dataVisita, getRelatorioByManutencao))) {
           updateMaqData.horasServicoAcumuladas = h
           updateMaqData.horasTotaisAcumuladas = h
         }
