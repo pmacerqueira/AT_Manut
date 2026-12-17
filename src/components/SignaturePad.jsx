@@ -148,9 +148,12 @@ export default function SignaturePad({ onChange, disabled, initialImage }) {
       const nextW = Math.round(w * dpr)
       const nextH = Math.round(h * dpr)
       if (canvas.width === nextW && canvas.height === nextH && canvas.dataset.ready === '1') return
-      let keep = null
+      let copia = null
       if (hasInkRef.current && canvas.width > 0 && canvas.height > 0) {
-        try { keep = canvas.toDataURL('image/png') } catch { keep = null }
+        copia = document.createElement('canvas')
+        copia.width = canvas.width
+        copia.height = canvas.height
+        copia.getContext('2d')?.drawImage(canvas, 0, 0)
       }
       canvas.width = nextW
       canvas.height = nextH
@@ -161,8 +164,11 @@ export default function SignaturePad({ onChange, disabled, initialImage }) {
       ctx.lineWidth = 2
       ctx.lineCap = 'round'
       ctx.lineJoin = 'round'
-      const src = keep || (!hasInkRef.current && !clearedRef.current ? initialImage : null)
-      if (src) paint(ctx, src, w, h)
+      if (copia && !clearedRef.current) {
+        ctx.drawImage(copia, 0, 0, w, h)
+      } else if (!hasInkRef.current && !clearedRef.current && initialImage) {
+        paint(ctx, initialImage, w, h)
+      }
     }
     setupCanvas()
     const ro = new ResizeObserver(setupCanvas)

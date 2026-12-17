@@ -9,6 +9,16 @@ Política de continuidade:
 
 ---
 
+## [1.17.57] — 2026-12-17 — Os traços anteriores ficam no quadro
+
+### Correcções
+- Quando o quadro muda de tamanho, os traços já feitos são repostos de imediato. Um traço novo não apaga os anteriores.
+
+### Qualidade
+- **224 testes unitários.**
+
+---
+
 ## [1.17.56] — 2026-12-17 — Limpar a assinatura fica limpo
 
 ### Correcções
