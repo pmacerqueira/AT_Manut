@@ -121,7 +121,7 @@ export default function ChecklistStep({
               {!String(form.fotoChapa || '').startsWith('data:image') && (
                 <p className="form-hint">
                   {isCorrectionMode
-                    ? 'Falta a foto da chapa de identificação. Pode adicioná-la mais abaixo, antes das fotografias.'
+                    ? 'Nesta correcção a foto da chapa é opcional. Pode adicioná-la mais abaixo, antes das fotografias.'
                     : 'A foto da chapa de identificação tira-se no passo 1. Volte atrás para a adicionar.'}
                 </p>
               )}

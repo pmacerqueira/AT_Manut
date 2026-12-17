@@ -1,6 +1,6 @@
 # AT_Manut — Suite de Testes E2E (Playwright)
 
-**Contagem canónica:** `npx playwright test tests/e2e/ --list` — na data da última revisão: **453 testes** em **20 ficheiros** (specs numerados `01–17`, `19`, `20` + `99-responsive-smoke.spec.js`).
+**Contagem canónica:** `npx playwright test tests/e2e/ --list` — na data da última revisão: **454 testes** em **21 ficheiros** (specs numerados `01–17`, `19`, `20`, `21` + `99-responsive-smoke.spec.js`).
 > Última revisão: 2026-10-16 — v1.17.37
 
 ---

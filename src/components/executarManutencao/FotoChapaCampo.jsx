@@ -8,13 +8,15 @@ import { Camera, FolderOpen } from 'lucide-react'
  *
  * `onChange(e, origem)` — `origem` é `'camara'` ou `'galeria'`.
  */
-export default function FotoChapaCampo({ fotoChapa = '', carregando = false, onChange, inputRef }) {
+export default function FotoChapaCampo({ fotoChapa = '', carregando = false, onChange, inputRef, obrigatoria = true }) {
   const localRef = useRef(null)
   const ref = inputRef || localRef
   const galeriaRef = useRef(null)
   return (
     <div className="checklist-chapa">
-      <span className="label-required">Foto da chapa de identificação</span>
+      <span className={obrigatoria ? 'label-required' : undefined}>
+        {obrigatoria ? 'Foto da chapa de identificação' : 'Foto da chapa de identificação (opcional)'}
+      </span>
       <input
         ref={ref}
         type="file"

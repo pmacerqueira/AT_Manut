@@ -9,6 +9,38 @@ Política de continuidade:
 
 ---
 
+## [1.17.48] — 2026-12-16 — O telemóvel não perde o email por gravar
+
+### Correcções
+- **Recarregar:** um endereço ou uma marca de envio que ainda só está neste telemóvel deixa de desaparecer quando a lista do servidor traz esse campo vazio.
+- **Gravar o relatório:** um email da ficha do cliente que não seja um endereço simples deixa de impedir a gravação. O envio é que continua a pedir um email válido.
+
+### Qualidade
+- **217 testes unitários** a passar.
+
+---
+
+## [1.17.47] — 2026-12-16 — O email aceite deixa de se perder
+
+### Correcções
+- **Email do destinatário:** o endereço aceite fica gravado também quando se carrega em Enviar e o envio falha, fica no telemóvel, ou se guarda sem assinatura. Apagar o campo retira o endereço. Um envio só à administração não apaga o endereço do cliente nem impede corrigi-lo.
+
+### Qualidade
+- **217 testes unitários** a passar.
+
+---
+
+## [1.17.46] — 2026-12-16 — Corrigir um relatório já feito
+
+### Correcções
+- **Foto da chapa:** ao corrigir um relatório já gravado, o administrador e o técnico deixam de ser obrigados a tirar outra foto da chapa de identificação.
+- **Email do destinatário:** o endereço que o técnico aceita fica guardado quando grava sem enviar. Ao reabrir o relatório, esse endereço aparece. Gravar a correcção não envia o email.
+
+### Qualidade
+- **211 testes unitários** a passar. Novo teste de ecrã: corrigir um relatório por enviar mostra o email aceite e não exige a foto da chapa.
+
+---
+
 ## [1.17.45] — 2026-12-15 — F5 vai mesmo para /manut/
 
 ### Correcções

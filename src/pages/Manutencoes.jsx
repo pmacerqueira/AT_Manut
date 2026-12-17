@@ -10,6 +10,7 @@ import { useSearchParams, useLocation, useNavigate } from 'react-router-dom'
 import { useData } from '../context/DataContext'
 import { SUBCATEGORIAS_COM_CONTADOR_HORAS, isKaeserAbcdMaquina, tipoKaeserNaPosicao } from '../context/DataContext'
 import { usePermissions, isRelatorioEnviadoAoCliente } from '../hooks/usePermissions'
+import { lerEmailDestinatarioAceite, ultimoEnvioMantendoAceitePendente } from '../domain/relatorioDomain'
 import RelatorioView from '../components/RelatorioView'
 import ExecutarManutencaoModal from '../components/ExecutarManutencaoModal'
 import RecolherAssinaturaModal from '../components/RecolherAssinaturaModal'
@@ -682,7 +683,8 @@ export default function Manutencoes() {
     e.preventDefault()
     if (!modalEmail) return
     const { manutencao: m, maquina: maq, rel, sub, cliente } = modalEmail
-    const emailClienteVal = cliente?.email?.trim() ?? ''
+    const emailFicha = cliente?.email?.trim() ?? ''
+    const emailClienteVal = lerEmailDestinatarioAceite(rel) || emailFicha
 
     const dests = new Set()
     if (emailCheckCliente && emailClienteVal) dests.add(emailClienteVal.toLowerCase())
@@ -722,8 +724,14 @@ export default function Manutencoes() {
       const sucesso = sucessoDests.length
       if (sucesso > 0) {
         const now = new Date().toISOString()
-        const relUpdate = { ultimoEnvio: { data: now, destinatario: sucessoDests[0], destinatarios: sucessoDests } }
         const clientDests = sucessoDests.filter(e => e !== EMAIL_ADMIN_MANUT)
+        const relUpdate = {
+          ultimoEnvio: ultimoEnvioMantendoAceitePendente(
+            rel,
+            { data: now, destinatario: sucessoDests[0], destinatarios: sucessoDests },
+            clientDests.length > 0,
+          ),
+        }
         if (clientDests.length > 0) {
           relUpdate.enviadoParaCliente = { data: now, email: clientDests[0], emails: clientDests }
         }
@@ -784,7 +792,7 @@ export default function Manutencoes() {
     const sub = maq ? getSubcategoria(maq.subcategoriaId) : null
     const rel = getRelatorioByManutencao(m.id)
     const cliente = getCliente(maq?.clienteNif)
-    setEmailCheckCliente(!!cliente?.email?.trim())
+    setEmailCheckCliente(!!(lerEmailDestinatarioAceite(rel) || cliente?.email?.trim()))
     setEmailCheckAdmin(true)
     setEmailOutro('')
     setModalEmail({ manutencao: m, maquina: maq, rel, sub, cliente })
@@ -1810,7 +1818,9 @@ export default function Manutencoes() {
       )}
 
       {modalEmail && (() => {
-        const emailCli = modalEmail.cliente?.email?.trim() ?? ''
+        const emailFicha = modalEmail.cliente?.email?.trim() ?? ''
+        const emailAceite = lerEmailDestinatarioAceite(modalEmail.rel)
+        const emailCli = emailAceite || emailFicha
         return (
           <div className="modal-overlay" onClick={() => { setModalEmail(null); setEmailOutro('') }}>
             <div className="modal modal-email-envio" style={{ maxWidth: 460 }} onClick={e => e.stopPropagation()}>
@@ -1823,7 +1833,13 @@ export default function Manutencoes() {
                   {emailCli ? (
                     <label className="frota-email-check">
                       <input type="checkbox" checked={emailCheckCliente} onChange={e => setEmailCheckCliente(e.target.checked)} disabled={emailEnviando} />
-                      <span><strong>Cliente</strong><br /><small>{emailCli}</small></span>
+                      <span>
+                        <strong>{emailAceite ? 'Destinatário aceite' : 'Cliente'}</strong><br />
+                        <small>{emailCli}</small>
+                        {emailAceite && emailFicha && emailAceite.toLowerCase() !== emailFicha.toLowerCase() && (
+                          <><br /><small>Na ficha do cliente: {emailFicha}</small></>
+                        )}
+                      </span>
                     </label>
                   ) : (
                     <p style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)', margin: '0 0 0.5rem' }}><em>Sem email de cliente na ficha.</em></p>
