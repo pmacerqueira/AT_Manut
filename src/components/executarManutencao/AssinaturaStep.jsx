@@ -1,4 +1,4 @@
-import { Bookmark, Trash2 } from 'lucide-react'
+import { Bookmark, PenLine, Trash2 } from 'lucide-react'
 
 /**
  * Passo assinatura digital do cliente (canvas ou modo correcção admin).
@@ -18,6 +18,7 @@ export default function AssinaturaStep({
   stopDraw,
   onLimparAssinatura,
   onGuardarAssinaturaContacto,
+  onRecolherAssinatura,
 }) {
   return (
     <div className="wizard-step-content" style={{ display: visible ? 'block' : 'none' }}>
@@ -38,13 +39,30 @@ export default function AssinaturaStep({
                   <Trash2 size={13} /> Limpar assinatura
                 </button>
                 <span className="form-hint" style={{ display: 'block', marginTop: '0.35rem' }}>
-                  Após limpar, use &quot;Recolher assinatura&quot; para obter nova assinatura do cliente.
+                  Após limpar, abra a janela para o cliente voltar a assinar.
                 </span>
+                <button
+                  type="button"
+                  className="btn primary btn-sm"
+                  style={{ marginTop: '0.5rem' }}
+                  data-testid="abrir-janela-assinatura"
+                  onClick={onRecolherAssinatura}
+                >
+                  <PenLine size={14} /> Recolher assinatura do cliente
+                </button>
               </div>
             </div>
           ) : form.limparAssinatura ? (
             <div className="admin-edit-assinatura-cleared">
-              <p className="form-hint">Assinatura será removida ao guardar. Use depois &quot;Recolher assinatura&quot; no menu da manutenção.</p>
+              <p className="form-hint">Assinatura será removida ao guardar. Pode abrir já a janela para o cliente assinar de novo.</p>
+              <button
+                type="button"
+                className="btn primary btn-sm"
+                data-testid="abrir-janela-assinatura"
+                onClick={onRecolherAssinatura}
+              >
+                <PenLine size={14} /> Recolher assinatura do cliente
+              </button>
               <button
                 type="button"
                 className="btn secondary btn-sm"
@@ -54,7 +72,21 @@ export default function AssinaturaStep({
               </button>
             </div>
           ) : (
-            <p className="form-hint">Sem assinatura registada.</p>
+            <>
+              <p className="form-hint">Sem assinatura registada.</p>
+              <button
+                type="button"
+                className="btn primary"
+                style={{ marginTop: '0.75rem' }}
+                data-testid="abrir-janela-assinatura"
+                onClick={onRecolherAssinatura}
+              >
+                <PenLine size={15} /> Recolher assinatura do cliente
+              </button>
+              <p className="form-hint" style={{ marginTop: '0.5rem' }}>
+                Abre a janela para o cliente assinar neste relatório. Não envia email.
+              </p>
+            </>
           )}
         </>
       ) : (

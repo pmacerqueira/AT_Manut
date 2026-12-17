@@ -18,7 +18,7 @@ function assinaturaUploadAceite(file) {
   return /\.(png|jpe?g|webp)$/.test(n)
 }
 
-export default function RecolherAssinaturaModal({ isOpen, onClose, manutencao, maquina }) {
+export default function RecolherAssinaturaModal({ isOpen, onClose, onGuardada, manutencao, maquina }) {
   const { updateRelatorio, addRelatorio, getRelatorioByManutencao, clientes, updateCliente, getSubcategoria, getCategoria } = useData()
   const { showToast } = useToast()
   const { isAdmin } = useAuth()
@@ -35,13 +35,13 @@ export default function RecolherAssinaturaModal({ isOpen, onClose, manutencao, m
 
   useEffect(() => {
     if (isOpen) {
-      setNomeAssinante(cliente?.nomeContacto ?? '')
+      setNomeAssinante((rel?.nomeAssinante || '').trim() || cliente?.nomeContacto || '')
       setAssinaturaDigital(cliente?.assinaturaContacto ?? null)
       setPadInitialOverride(null)
       setErro('')
       setKey(k => k + 1)
     }
-  }, [isOpen, manutencao?.id, cliente?.nomeContacto, cliente?.assinaturaContacto])
+  }, [isOpen, manutencao?.id, rel?.nomeAssinante, cliente?.nomeContacto, cliente?.assinaturaContacto])
 
   const handlePadChange = useCallback((sig) => {
     setAssinaturaDigital(sig)
@@ -134,20 +134,22 @@ export default function RecolherAssinaturaModal({ isOpen, onClose, manutencao, m
       }
 
       showToast('Dados gravados com sucesso.', 'success', 5000)
+      onGuardada?.(nomeAssinante.trim())
+      onClose?.()
     } catch (err) {
       logger.error('RecolherAssinaturaModal', 'assinar',
         `Erro ao gravar assinatura: ${err.message}`,
         { relatorioId: rel?.id, stack: err.stack?.slice(0, 400) })
       setErro('Erro ao gravar assinatura. Tente novamente.')
     }
-  }, [nomeAssinante, assinaturaDigital, rel, manutencao, updateRelatorio, addRelatorio, showToast, onClose])
+  }, [nomeAssinante, assinaturaDigital, rel, manutencao, updateRelatorio, addRelatorio, showToast, onClose, onGuardada])
 
   if (!isOpen || !manutencao || !maquina) return null
 
   const desc = `${maquina.marca ?? ''} ${maquina.modelo ?? ''} — Nº Série: ${maquina.numeroSerie ?? ''}`
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
+    <div className="modal-overlay modal-overlay-frente" onClick={onClose}>
       <div className="modal modal-assinatura modal-recolher-assinatura" onClick={e => e.stopPropagation()}>
         <div className="modal-header-row">
           <h2><PenLine size={18} /> Recolher assinatura do cliente</h2>

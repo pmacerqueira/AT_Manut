@@ -895,6 +895,9 @@ body.modo-campo .num-servico {
 }
 
 /* ── RecolherAssinaturaModal ───────────────────────────────────────────────── */
+.modal-overlay.modal-overlay-frente {
+  z-index: calc(var(--z-modal) + 20);
+}
 .modal-recolher-assinatura {
   max-width: var(--modal-width-md);
 }
