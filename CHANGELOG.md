@@ -9,6 +9,17 @@ Política de continuidade:
 
 ---
 
+## [1.17.55] — 2026-12-17 — Fotos novas e traço depois de limpar
+
+### Correcções
+- As fotos tiradas antes de o relatório aparecer na lista mantêm-se quando o relatório chega.
+- Depois de limpar o quadro, um traço novo não desaparece se o telemóvel mudar o tamanho do quadro.
+
+### Qualidade
+- **224 testes unitários.**
+
+---
+
 ## [1.17.54] — 2026-12-17 — A assinatura e as fotos ficam no relatório certo
 
 ### Correcções

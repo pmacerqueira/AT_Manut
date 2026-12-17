@@ -76,6 +76,7 @@ export default function SignaturePad({ onChange, disabled, initialImage }) {
     const canvas = canvasRef.current
     if (!canvas || !canvasTemTinta(canvas)) return
     hasInkRef.current = true
+    clearedRef.current = false
     setHasSigned(true)
     setStrokeCount(prev => prev + 1)
     onChange?.(canvas.toDataURL('image/png'))
@@ -88,6 +89,7 @@ export default function SignaturePad({ onChange, disabled, initialImage }) {
       return
     }
     hasInkRef.current = true
+    clearedRef.current = false
     setLocked(true)
     onChange?.(canvas.toDataURL('image/png'))
   }, [canvasTemTinta, onChange])
@@ -117,9 +119,11 @@ export default function SignaturePad({ onChange, disabled, initialImage }) {
     const paint = (ctx, src, w, h) => {
       const img = new Image()
       img.onload = () => {
-        if (!alive || clearedRef.current || (hasInkRef.current && src === initialImage)) return
+        if (!alive) return
+        const eInicial = src === initialImage
+        if (eInicial && (clearedRef.current || hasInkRef.current)) return
         ctx.drawImage(img, 0, 0, w, h)
-        if (src === initialImage && !hasInkRef.current) {
+        if (eInicial && !hasInkRef.current && !clearedRef.current) {
           setHasSigned(true)
           setLocked(true)
           if (initialImage && notifiedInitialRef.current !== initialImage) {

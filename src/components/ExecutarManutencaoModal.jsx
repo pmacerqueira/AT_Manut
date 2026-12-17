@@ -578,7 +578,7 @@ export default function ExecutarManutencaoModal({ isOpen, onClose, manutencao, m
       comunicacaoUrgenteNota: emissaoDoRelatorio(existingRel)?.comunicacaoUrgenteNota || '',
     }
     setForm(nextForm)
-    const sessaoFotos = existingRel?.id ? `rel:${existingRel.id}` : `manut:${mid}`
+    const sessaoFotos = `manut:${mid}`
     const mesmaSessao = fotosSessaoRef.current === sessaoFotos
     if (!mesmaSessao) {
       fotosSessaoRef.current = sessaoFotos
