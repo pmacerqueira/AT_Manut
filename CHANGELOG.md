@@ -9,6 +9,13 @@ Política de continuidade:
 
 ---
 
+## [1.17.49] — 2026-12-17 — A janela de assinatura abre ao editar
+
+### Correcções
+- **Editar relatório:** quando ainda não há assinatura, o administrador e o técnico vêem o botão «Recolher assinatura do cliente». Esse botão abre a janela para o cliente assinar, sem enviar email. Gravar a correcção continua a não enviar o email.
+
+---
+
 ## [1.17.48] — 2026-12-16 — O telemóvel não perde o email por gravar
 
 ### Correcções

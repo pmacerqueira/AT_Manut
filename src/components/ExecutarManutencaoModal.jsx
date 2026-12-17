@@ -25,6 +25,7 @@ import { getHojeAzores, nowISO, validarDataExecucaoNaoFutura } from '../utils/da
 import { useNavigate } from 'react-router-dom'
 import { PenLine, X, CalendarClock, AlertTriangle, CheckCircle2, Mail, Save, ChevronLeft, ChevronRight, Plus, HelpCircle, History } from 'lucide-react'
 import FotoChapaCampo from './executarManutencao/FotoChapaCampo'
+import RecolherAssinaturaModal from './RecolherAssinaturaModal'
 import UltimaVisitaPanel from './executarManutencao/UltimaVisitaPanel'
 import { resumoUltimaVisita } from '../domain/ultimaVisitaDomain'
 import { clearExecDraft, draftAplicavel, loadExecDraft, saveExecDraft } from '../services/execDraft'
@@ -180,6 +181,7 @@ export default function ExecutarManutencaoModal({ isOpen, onClose, manutencao, m
   /** 'executada' | 'gravado_sem_email' — texto do ecrã após concluir (último passo). */
   const [conclusaoVariant, setConclusaoVariant] = useState('executada')
   const [conflitosAgendamento, setConflitosAgendamento] = useState(null)
+  const [recolherAssinaturaAberto, setRecolherAssinaturaAberto] = useState(false)
   const [emailDestinatario, setEmailDestinatario] = useState('')
   const [emailEnviando, setEmailEnviando] = useState(false)
   const [step, setStep] = useState(1)
@@ -347,6 +349,7 @@ export default function ExecutarManutencaoModal({ isOpen, onClose, manutencao, m
       bootstrappedIdRef.current = null
       bootstrapRelSigRef.current = ''
       setStep(1)
+      setRecolherAssinaturaAberto(false)
       setConfirmacaoPendente(null)
       setPreviewLoading(false)
       if (previewPdfUrl) { URL.revokeObjectURL(previewPdfUrl); setPreviewPdfUrl(null) }
@@ -2862,6 +2865,7 @@ export default function ExecutarManutencaoModal({ isOpen, onClose, manutencao, m
             stopDraw={stopDraw}
             onLimparAssinatura={limparAssinatura}
             onGuardarAssinaturaContacto={guardarAssinaturaContacto}
+            onRecolherAssinatura={() => setRecolherAssinaturaAberto(true)}
           />
 
           <FinalizarStep
@@ -2923,6 +2927,15 @@ export default function ExecutarManutencaoModal({ isOpen, onClose, manutencao, m
         </div>
         </form>
       </div>
+      {recolherAssinaturaAberto && manutencaoAtual && maq && (
+        <RecolherAssinaturaModal
+          isOpen
+          onClose={() => setRecolherAssinaturaAberto(false)}
+          onGuardada={(nome) => setForm(f => ({ ...f, nomeAssinante: nome, limparAssinatura: false }))}
+          manutencao={manutencaoAtual}
+          maquina={maq}
+        />
+      )}
     </div>
   )
 }
