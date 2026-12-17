@@ -9,6 +9,16 @@ Política de continuidade:
 
 ---
 
+## [1.17.50] — 2026-12-17 — Corrigir um relatório já gravado
+
+### Correcções
+- **Guardar alterações:** ao corrigir um relatório que já existe, a gravação deixa de parar por falta de foto do equipamento e do local, por falta das horas do contador ou por falta da foto da chapa. Essas três exigências mantêm-se quando se executa uma manutenção nova. Gravar a correcção continua a não enviar email.
+
+### Qualidade
+- **456 testes E2E** listados (21 ficheiros). O fluxo de correcção cobre o técnico a gravar um compressor sem fotografias e sem horas do contador.
+
+---
+
 ## [1.17.49] — 2026-12-17 — A janela de assinatura abre ao editar
 
 ### Correcções

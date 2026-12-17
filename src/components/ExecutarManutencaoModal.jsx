@@ -1973,19 +1973,9 @@ export default function ExecutarManutencaoModal({ isOpen, onClose, manutencao, m
       avisarBloqueio(msgNotasAdmin)
       return
     }
-    // Corrigir um relatório já feito não volta a exigir a foto da chapa.
-    const msgFotosAdmin = mensagemFotosEquipamento(fotos, form.fotoChapa)
-    if (msgFotosAdmin) {
-      avisarBloqueio(msgFotosAdmin)
-      return
-    }
-    if (temContadorHoras) {
-      const hs = String(form.horasServico).trim()
-      if (hs === '' || Number.isNaN(Number(hs)) || Number(hs) < 0) {
-        avisarBloqueio('Indique as horas no contador (acumuladas) do equipamento.')
-        return
-      }
-    }
+    // Corrigir um relatório já gravado não volta a exigir foto da chapa,
+    // foto do equipamento/local nem leitura do contador. Essas exigências
+    // ficam na primeira execução (validateStep e gravar).
 
     const relJaNoCliente = isRelatorioEnviadoAoCliente(rel)
     const decisaoEmailCorrecao = relJaNoCliente ? { acao: 'manter' } : aplicarDestinatarioAceite(rel, emailDestinatario)
@@ -2594,8 +2584,9 @@ export default function ExecutarManutencaoModal({ isOpen, onClose, manutencao, m
                     value={form.horasServico}
                     onChange={e => setForm(f => ({ ...f, horasServico: e.target.value }))}
                     horasAnterior={horasReferenciaManutencaoAnterior}
-                    hint="Uma única leitura do equipamento; actualiza a intervenção e a ficha ao guardar."
+                    hint="Opcional ao corrigir. Se preencher, actualiza a intervenção e a ficha ao guardar."
                     placeholder="Ex: 6000"
+                    required={false}
                   />
                 </div>
               )}
@@ -2805,7 +2796,7 @@ export default function ExecutarManutencaoModal({ isOpen, onClose, manutencao, m
             confirmacaoPendente={confirmacaoPendente}
             setConfirmacaoPendente={setConfirmacaoPendente}
             onConfirmAdvance={() => { setConfirmacaoPendente(null); setStep(W.tec) }}
-            exigeFotoEquipamento
+            exigeFotoEquipamento={!isCorrectionMode}
             erroChecklist={step === W.fotos || isCorrectionMode ? erroChecklist : ''}
           />
 
